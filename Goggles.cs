@@ -16,6 +16,7 @@ internal static partial class LiteGoggles
 {
     internal static bool Enabled = true, EyepieceGlow;
     internal static bool Active { get; private set; }
+    internal static bool On => Enabled && !_broken;
 
     private const int CentreLensA = 0, CentreLensB = 2;   // each eyecup's first lens; which is left is decided against the view
     private const int SearchFrames = 30, UnknownFrames = 300;
@@ -41,8 +42,11 @@ internal static partial class LiteGoggles
     private static bool HoldFilter => Time.time < _holdFilterUntil && !_ready;
     // The game's filter to be left out: with goggles of this mod's on the head, up or down, also while the game's switching and
     // theirs are a moment apart; and as they are taken off while on, until the game's own switching is through.
+    // Always with thermal goggles worn: what is left of the night vision of a pair changed for them is nobody's (SwitchOffLeft).
     // (Night vision's; thermal goggles': HeatOff.)
-    private static bool FilterOff => _held && (Time.time < _goingUntil || !_heat && (Active || BinocularOn || _ready || HoldFilter));
+    private static bool FilterOff => Overhead || _held && (Time.time < _goingUntil || _heat || (Active || BinocularOn || _ready || HoldFilter));
+    private static bool Overhead => Time.time < _aboveUntil;
+    private static float _aboveUntil = -1f;
     private static float _holdFilterUntil = -1f, _goingUntil = -1f, _heatGoingUntil = -1f;
 
     private static int _readFrame = -1;
@@ -57,6 +61,15 @@ internal static partial class LiteGoggles
         GameWorld? world = Singleton<GameWorld>.Instance;
         _player = world != null ? world.MainPlayer : null;
         _camera = CameraManager.Exist ? CameraManager.Instance?.Camera : null;
+    }
+
+    internal static Player? MainPlayer
+    {
+        get
+        {
+            Read();
+            return _player;
+        }
     }
 
     private static Camera? GameCamera
@@ -75,20 +88,46 @@ internal static partial class LiteGoggles
     {
         Read();
         Player? player = _player;
-        bool range = player != null && InRange(player);
-        bool on = Enabled && !_broken && range && player!.IsYourPlayer && player.PointOfView == EPointOfView.FirstPerson;
-        if (!on)
+        HideoutPlayer? hideout = player != null ? AsHideout(player) : null;
+        bool first = player != null && player.IsYourPlayer && player.PointOfView == EPointOfView.FirstPerson;
+        if (hideout is not null)
         {
-            if (!_held)
+            if (On)
+            {
+                // (The model ready before the player walks in.)
+                HideoutGear.Update(player!);
+                if (first && !_held)
+                    HideoutNight.LookNow();
+                if (first)
+                    HideoutNight.Update(player!);
+            }
+            else
+                HideoutGear.Release(player);
+        }
+        if (!On || !first)
+        {
+            if (_held)
+            {
+                _held = false;
+                _goingUntil = _heatGoingUntil = _holdFilterUntil = -1f;
+                Release();
+                // Out to the hideout seen from above with the goggles on: the game's own goes out over the next moment, unseen.
+                if (On && hideout is not null)
+                    _aboveUntil = Time.time + HoldFilterSeconds;
+            }
+            if (_aboveUntil < 0f)
                 return;
-            _held = false;
-            _goingUntil = _heatGoingUntil = _holdFilterUntil = -1f;
-            Release();
-            if (!range && player != null)
-                SwitchOffPastRange(player);
+            ThermalVisionController? heat = HeatFilter();
+            if (!On || Time.time >= _aboveUntil || Filter() is not { On: true } && heat is not { On: true })
+                _aboveUntil = -1f;
+            HoldHeat(heat, Overhead);
+            KeepSharp(Filter(), Overhead);
+            KeepAmbient(Overhead);
             return;
         }
+        _aboveUntil = -1f;
         _held = true;
+        EaseAim(player!);
         Update(player!);
         KeepSharp(Filter(), FilterOff);
         KeepAmbient(FilterOff);
@@ -157,6 +196,7 @@ internal static partial class LiteGoggles
         if (!switchedOn)
             _alreadyOn = false;
         KeepInStep(player, item, filter, switchedOn);
+        SwitchOffLeft(nightOn && item.Night == null ? new(night, null) : heatOn && item.Heat == null ? new(null, thermal) : default);
         bool filterOn = filter.On;
         // The picture comes on once the goggles are down and the game's own switching is through, as in the vanilla view.
         bool powered = switchedOn && _split >= 0.999f && filterOn && (_alreadyOn || !filter.InProcessSwitching);
@@ -180,29 +220,17 @@ internal static partial class LiteGoggles
     private static IntPtr _soughtFor;
     private static IntPtr _attachedFor;   // the item heard of as they were found (told by this and not by the model's own: that may be another copy, and they were then found anew each frame)
 
-    // In the hideout the goggles are worn in its shooting range only; elsewhere in it the gear is put away again and the game keeps
-    // a night vision of its own, without any goggles.
     private static HideoutPlayer? _hideout;
     private static IntPtr _askedOf;
 
-    private static bool InRange(Player player)
+    private static HideoutPlayer? AsHideout(Player player)
     {
         if (player.Pointer != _askedOf)
         {
             _askedOf = player.Pointer;
             _hideout = player.TryCast<HideoutPlayer>();
         }
-        return _hideout is null || _hideout._isInShootingRange;
-    }
-
-    // Left with the goggles on: the game's own, that goes on without them, is switched off with them.
-    private static void SwitchOffPastRange(Player player)
-    {
-        if (_hideout is not null && new Goggles(player.NightVisionObserver?.Component, player.ThermalVisionObserver?.Component).Togglable is { On: true })
-        {
-            _hideout.ToggleNightVision();
-            Il2.Once("Goggles: the shooting range left with them on; the hideout's own switched off.");
-        }
+        return _hideout;
     }
 
     private static readonly EquipmentSlot[] FaceSlots = { EquipmentSlot.Headwear, EquipmentSlot.FaceCover, EquipmentSlot.Eyewear };
@@ -392,10 +420,30 @@ internal static partial class LiteGoggles
     }
 
     // Goggles already on as a raid begins: the game's night vision may not have heard of it. Told again, then switched here.
-    private const float StepSeconds = 1f;   // (longer than the goggles take to flip)
+    private const float StepSeconds = 0.25f;
     private const int ToldFirst = 2, MostTries = 20;
     private static float _apartSince = -1f;
     private static int _tries;
+
+    // An effect of the game's still on with none of its goggles worn (changed for others in the inventory): switched off.
+    private static float _leftSince = -1f;
+
+    private static void SwitchOffLeft(GameEffect left)
+    {
+        if (!left.There || left.InProcessSwitching)
+        {
+            _leftSince = -1f;
+            return;
+        }
+        if (_leftSince < 0f)
+            _leftSince = Time.time;
+        if (Time.time - _leftSince < StepSeconds)
+            return;
+        _leftSince = -1f;
+        left.Heat?.StartSwitch(false);
+        left.Night?.StartSwitch(false);
+        Il2.Once($"Goggles: the game's {(left.Heat != null ? "thermal" : "night vision")} was still on with none worn; switched off.");
+    }
 
     private static void KeepInStep(Player player, Goggles item, GameEffect filter, bool switchedOn)
     {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using EFT;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -262,11 +263,43 @@ internal static partial class LiteGoggles
         }
         float scale = size.GetColumn(0).magnitude, away = EyeDistance() * scale;
         Quaternion turn = Quaternion.LookRotation(Vector3.back, Vector3.up) * Quaternion.Inverse(Quaternion.LookRotation(toEye, up));
-        _slotFromCamera = Matrix4x4.TRS(Vector3.forward * away - turn * middle, turn, Vector3.one) * size;
+        _slotCentred = Matrix4x4.TRS(Vector3.forward * away - turn * middle, turn, Vector3.one) * size;
+        _across = _device.Monocular ? EyeAcross(body) : 0f;
+        SetAcross();
         _maskStale = true;
-        Plugin.Log?.LogInfo($"Goggles: set square before the eyes, {away * 1000f:0.0} mm away; as the helmet has them they would stand {Quaternion.Angle(toView, turn):0.0} degrees off; "
+        Plugin.Log?.LogInfo($"Goggles: set square before the eyes, {away * 1000f:0.0} mm away; as the helmet has them they would stand {Quaternion.Angle(toView, turn):0.0} degrees off; {(_across != 0f ? $"before the {(_across > 0f ? "right" : "left")} eye, {_across * 1000f:0.0} mm across; " : "")}"
             + $"{(_wornMount != null ? "its mount at rest" : "no mount")}{(_rotatorReversed ? ", down at the flip's other end" : "")}.");
     }
+
+    // One eyepiece is before its own eye, not in the middle: as far to its side as it hangs from the head, as K-3PS-C has it (32 mm
+    // on every helmet and mount there is). Aimed, whichever eye the gun is at, the view goes over to the goggle's eye there: here
+    // the eyepiece comes to the middle of it, and back.
+    private const float AimInSeconds = 0.2f, AimOutSeconds = 0.35f, EyeAside = 0.032f;
+    private static Matrix4x4 _slotCentred = Matrix4x4.identity;
+    private static float _across, _aimed;
+
+    private static float EyeAcross(Matrix4x4 body)
+    {
+        Matrix4x4 head = _headPlaced!.InRoot();
+        Vector3 lens = (_slotPlaced!.InRoot() * body * _lensLocal[CentreLensA]).GetColumn(3);
+        float across = (Quaternion.Inverse(head.rotation * HeadToView) * (lens - (Vector3)head.GetColumn(3))).x;
+        if (Mathf.Abs(across) is > 0.02f and < 0.05f)
+            return across;
+        bool left = false;
+        for (Transform? t = _body; t != null && !left && !Il2.Same(t, _slot); t = t.parent)
+            left = t.name == "mod_nvg_left";
+        Plugin.Log?.LogInfo($"Goggles: the eyepiece hangs {across * 1000f:0.0} mm across from the head, no eye's place.");
+        return left ? -EyeAside : EyeAside;
+    }
+
+    private static void EaseAim(Player player)
+    {
+        bool aiming = player.HandsController is { } hands && hands != null && hands.IsAiming;
+        _aimed = Mathf.MoveTowards(_aimed, aiming ? 1f : 0f, Time.deltaTime / (aiming ? AimInSeconds : AimOutSeconds));
+    }
+
+    private static void SetAcross() =>
+        _slotFromCamera = _across == 0f ? _slotCentred : Matrix4x4.Translate(new Vector3(_across * (1f - Mathf.SmoothStep(0f, 1f, _aimed)), 0f, 0f)) * _slotCentred;
 
     // Where the goggles are, this frame. All their parts are gone over while something of them moves; the lenses always, the
     // rest now and then. Flipped up too (the user's, 2026-12-25): the mask goes on as they stand there. No, when the camera is
@@ -280,6 +313,7 @@ internal static partial class LiteGoggles
             FindParts();
         if (!_centred || _centredReversed != _rotatorReversed || !Il2.Same(_centredMount, _mountOf))
             Centre();
+        SetAcross();
         Matrix4x4 body = _slotFromCamera * _bodyPlaced!.InRoot();
         bool moved = false;
         for (int i = 0; i < 4; i++)

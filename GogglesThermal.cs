@@ -69,7 +69,7 @@ internal static partial class LiteGoggles
     private static bool _thermalNow;                      // their picture is in the eyepieces: the whole frame is theirs
 
     // The game's thermal over the whole frame, and its goggles' mask, left out: with goggles this mod draws.
-    private static bool HeatOff => _held && (Time.time < _heatGoingUntil || _heat && (Active || BinocularOn || _ready || HoldFilter));
+    private static bool HeatOff => Overhead || _held && (Time.time < _heatGoingUntil || !_heat || (Active || BinocularOn || _ready || HoldFilter));
 
     // ---- The game's thermal kept off the main camera, or on it. ----
 

@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using EFT;
 using EFT.CameraControl;
+using EFT.InventoryLogic;
 using HarmonyLib;
 using UnityEngine;
 
@@ -11,7 +13,8 @@ namespace KNvgsLite;
 // Every game method patched. One whose machine code other methods share is left out and said.
 internal static class GamePatches
 {
-    internal enum Id { ImageEffects, NightFilter, NightMask, NightBlur, SlotGoing, Laser, IrLight, IrLightOn, IrLightOff, HeatRender, HeatTone, AirLights, Upscale, UpscaleMade, FlareOn, Count }
+    internal enum Id { ImageEffects, NightFilter, NightMask, NightBlur, SlotGoing, Laser, IrLight, IrLightOn, IrLightOff, HeatRender, HeatTone, AirLights, Upscale, UpscaleMade, FlareOn, HeldWeapon, HideoutNight, HideoutThermal, HideoutNightHandler, HideoutThermalHandler, HideoutNightButton,
+        DovetailTemplates, DovetailBone, DovetailInsert, DovetailRemove, DovetailCheck, DovetailShow, Count }
 
     internal static readonly bool[] Ran = new bool[(int)Id.Count];
 
@@ -36,12 +39,31 @@ internal static class GamePatches
         Patch(harmony, typeof(RenderStackStructure.DLSS.DlssUpscaler), "Render", null, new HarmonyMethod(own, nameof(LiteGoggles.UpscalePrefix)), new HarmonyMethod(own, nameof(LiteGoggles.UpscalePostfix)));
         Patch(harmony, typeof(RenderStackStructure.DLSS.DlssRenderer), "Evaluate", null, postfix: new HarmonyMethod(own, nameof(LiteGoggles.EvaluatePostfix)));
         Patch(harmony, typeof(Il2CppSystems.Effects.FlareShotEffectAnimator), "OnEnable", Type.EmptyTypes, postfix: new HarmonyMethod(own, nameof(LiteGoggles.FlareOnPostfix)));
+        // The hideout: the goggles worn, wherever in it. (Two choices are compiler-made methods, found by what they take and give.)
+        Type night = typeof(HideoutNight), shoes = typeof(DovetailShoes);
+        List<MethodInfo> held = typeof(PlayerBody.SlotView).GetNestedTypes(AccessTools.all)
+            .SelectMany(t => t.GetMethods(AccessTools.all | BindingFlags.DeclaredOnly))
+            .Where(m => m.ReturnType == typeof(Item) && m.GetParameters() is { Length: 2 } p && p[0].ParameterType == typeof(Item) && p[1].ParameterType == typeof(Item)).ToList();
+        Patch(harmony, held.Count == 1 ? held[0] : null, "SlotView's held-weapon choice", postfix: new HarmonyMethod(typeof(HideoutGear), nameof(HideoutGear.HeldPostfix)));
+        Patch(harmony, HideoutNight.Choice(typeof(NightVisionComponent)), "HideoutPlayer's night-vision choice", new HarmonyMethod(night, nameof(HideoutNight.NightVisionPrefix)));
+        Patch(harmony, HideoutNight.Choice(typeof(ThermalVisionComponent)), "HideoutPlayer's thermal choice", new HarmonyMethod(night, nameof(HideoutNight.ThermalPrefix)));
+        Patch(harmony, typeof(HideoutPlayer), "NightVisionHandler", Type.EmptyTypes, new HarmonyMethod(night, nameof(HideoutNight.HandlerPrefix)));
+        Patch(harmony, typeof(HideoutPlayer), "ThermalVisionHandler", Type.EmptyTypes, new HarmonyMethod(night, nameof(HideoutNight.ThermalHandlerPrefix)));
+        Patch(harmony, typeof(EFT.Hideout.HideoutScreenOverlay), "EnableNightVisionButton", Type.EmptyTypes, new HarmonyMethod(night, nameof(HideoutNight.ButtonPrefix)));
+        // The dual dovetail's left shoe, where the server has a slot for it.
+        Patch(harmony, typeof(JsonType.ItemTemplates), "Init", Type.EmptyTypes, new HarmonyMethod(shoes, nameof(DovetailShoes.TemplatesPrefix)));
+        Patch(harmony, typeof(ContainerCollectionView), "AddBone", null, postfix: new HarmonyMethod(shoes, nameof(DovetailShoes.BonePostfix)));
+        Patch(harmony, typeof(ContainerCollectionView.SlotView), "InsertItem", null, postfix: new HarmonyMethod(shoes, nameof(DovetailShoes.InsertItemPostfix)));
+        Patch(harmony, typeof(ContainerCollectionView.SlotView), "RemoveItem", null, new HarmonyMethod(shoes, nameof(DovetailShoes.RemoveItemPrefix)));
+        Patch(harmony, typeof(Slot), "CheckConditions", null, postfix: new HarmonyMethod(shoes, nameof(DovetailShoes.CheckConditionsPostfix)));
+        Patch(harmony, typeof(EFT.UI.DragAndDrop.ModSlotView), "Show", new[] { typeof(Slot), typeof(ItemContext), typeof(ItemController), typeof(EFT.UI.ItemUiContext) }, postfix: new HarmonyMethod(shoes, nameof(DovetailShoes.ShowPostfix)));
     }
 
-    private static void Patch(Harmony harmony, Type type, string method, Type[]? parameters, HarmonyMethod? prefix = null, HarmonyMethod? postfix = null)
+    private static void Patch(Harmony harmony, Type type, string method, Type[]? parameters, HarmonyMethod? prefix = null, HarmonyMethod? postfix = null) =>
+        Patch(harmony, AccessTools.DeclaredMethod(type, method, parameters), type.Name + "." + method, prefix, postfix);
+
+    private static void Patch(Harmony harmony, MethodInfo? target, string name, HarmonyMethod? prefix = null, HarmonyMethod? postfix = null)
     {
-        string name = type.Name + "." + method;
-        MethodInfo? target = AccessTools.DeclaredMethod(type, method, parameters);
         if (target == null || target.CustomAttributes.Any(a => a.AttributeType.Name == "SharedBodyAttribute"))
         {
             Plugin.Log?.LogWarning($"Not patched ({name}): {(target == null ? "the game method was not found" : "other game methods share its machine code")}.");
