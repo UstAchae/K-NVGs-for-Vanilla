@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace KNvgsLite;
+namespace KNvgsVanilla;
 
 // The tubes' objective, focused far away: what is near is out of focus in the lenses (the reasons for each step are in
 // NvgDefocus.shader): a point at a distance d spread over a disc of D·|1/d − 1/s|, easing toward DefocusMostDegrees; at an eighth
@@ -10,7 +10,7 @@ namespace KNvgsLite;
 // their radius and shown by their share over what lies behind them, filled in from about them. Laid into the picture the game's
 // filter is given, so only the lenses show it; recorded into the game's command buffer before the camera renders, so what changes
 // from pass to pass is given as globals. (From K-3PS-C 3.0.0's EyepieceDefocus.cs; the game's own blur is left out, KeepSharp.)
-internal static partial class LiteGoggles
+internal static partial class VanillaGoggles
 {
     internal static bool NearBlurOn, ThermalNearOn;
 
@@ -32,16 +32,16 @@ internal static partial class LiteGoggles
     private static readonly int StepId = Near("_Step"), RadiusId = Near("_Radius"), MinMaxModeId = Near("_Mode"), SigmaId = Near("_Sigma"), WhichId = Near("_Which"), ThreshId = Near("_Thresh"),
         BandHatId = Near("_BandHat"), EncInId = Near("_EncIn"), ScopeLensId = Near("_ScopeLens"), LThickWId = Near("_LThickW"), MaskWId = Near("_MaskW"), QColorId = Near("_QColor"),
         QRadId = Near("_QRad"), ClosedId = Near("_Closed"), LThickBId = Near("_LThickB"), MaskBId = Near("_MaskB"), SeamId = Near("_Seam"), RegionId = Near("_Region"), RegionLensId = Near("_RegionLens"),
-        RegionWideId = Near("_RegionWide"), NearestZId = Near("_NearestZ"), HistoryId = Near("_History"), SourceTexelId = Shader.PropertyToID("_KNvgsLiteNearTexel");
+        RegionWideId = Near("_RegionWide"), NearestZId = Near("_NearestZ"), HistoryId = Near("_History"), SourceTexelId = Shader.PropertyToID("_KNvgsVanillaNearTexel");
     private static readonly int[] FarIds = { Near("_Far0"), Near("_Far1"), Near("_Far2"), Near("_Far3") };
     private static readonly int DefocusLensId = Shader.PropertyToID("_DefocusLens"), TanHalfId = Shader.PropertyToID("_TanHalf"), DepthTexelId = Shader.PropertyToID("_DepthTexel"), DepthSizeId = Shader.PropertyToID("_DepthSize"),
         DepthJitterId = Shader.PropertyToID("_DepthJitter"), TapSpreadId = Shader.PropertyToID("_TapSpread"), DepthTapsId = Shader.PropertyToID("_DepthTaps"), UseRegionId = Shader.PropertyToID("_UseRegion"),
         RegionTexelId = Shader.PropertyToID("_RegionTexel"), GlassAId = Shader.PropertyToID("_GlassA"), GlassBId = Shader.PropertyToID("_GlassB"), AspectId = Shader.PropertyToID("_Aspect"),
         SightDepthId = Shader.PropertyToID("_SightDepth"), ScopeOnId = Shader.PropertyToID("_ScopeOn"), UseConeId = Shader.PropertyToID("_UseCone"), ConeAxisId = Shader.PropertyToID("_ConeAxis"),
         ConeCosId = Shader.PropertyToID("_ConeCos"), TakeId = Shader.PropertyToID("_Take"), NearFromId = Shader.PropertyToID("_NearFrom"), TolId = Shader.PropertyToID("_Tol"), ThinNearId = Shader.PropertyToID("_ThinNear"),
-        BlurredId = Shader.PropertyToID("_KNvgsLiteNearPicFrame"), EasedId = Shader.PropertyToID("_KNvgsLiteNearPicEased"), ScopeTempId = Shader.PropertyToID("_KNvgsLiteNearPicScope"), NearestTempId = Shader.PropertyToID("_KNvgsLiteNearPicNearest");
+        BlurredId = Shader.PropertyToID("_KNvgsVanillaNearPicFrame"), EasedId = Shader.PropertyToID("_KNvgsVanillaNearPicEased"), ScopeTempId = Shader.PropertyToID("_KNvgsVanillaNearPicScope"), NearestTempId = Shader.PropertyToID("_KNvgsVanillaNearPicNearest");
 
-    private static int Near(string name) => Shader.PropertyToID("_KNvgsLiteNear" + name);
+    private static int Near(string name) => Shader.PropertyToID("_KNvgsVanillaNear" + name);
 
     // A picture of the working: one of a few names, taken and handed back as the steps are recorded.
     private struct Pic
@@ -163,7 +163,7 @@ internal static partial class LiteGoggles
             _picsMade = true;
             for (int i = 0; i < PicMost; i++)
             {
-                PicIds[i] = Shader.PropertyToID("_KNvgsLiteNearPic" + i);
+                PicIds[i] = Shader.PropertyToID("_KNvgsVanillaNearPic" + i);
                 PicTargets[i] = new RenderTargetIdentifier(PicIds[i]);
             }
             _black = new RenderTargetIdentifier(Texture2D.blackTexture);
@@ -353,7 +353,7 @@ internal static partial class LiteGoggles
         int at = _gatheredNear = 1 - _gatheredNear;
         bool kept = _gatheredNearFrame == Time.frameCount - 1 && _gathered[1 - at] is { } last && last != null && last.width == now.Width && last.height == now.Height;
         _gatheredNearFrame = Time.frameCount;
-        RenderTexture into = Keep(_gathered, at, now.Width, now.Height, 0, RenderTextureFormat.ARGBHalf, "K-NVGs-Lite nearness gathered " + (at == 0 ? "0" : "1"), filter: FilterMode.Bilinear);
+        RenderTexture into = Keep(_gathered, at, now.Width, now.Height, 0, RenderTextureFormat.ARGBHalf, "K-NVGs-for-Vanilla nearness gathered " + (at == 0 ? "0" : "1"), filter: FilterMode.Bilinear);
         _defocus!.SetFloat(TakeId, kept ? DefocusTake : 1f);
         _defocus.SetVector(TolId, new Vector4(1.5f, 0.12f, 0.06f, 1f));
         _near.SetGlobalTexture(HistoryId, kept ? new RenderTargetIdentifier(_gathered[1 - at]) : _black);

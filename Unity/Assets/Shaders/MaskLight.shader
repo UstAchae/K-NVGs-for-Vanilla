@@ -1,6 +1,6 @@
 // How light it is about the player, in one pixel: the mean of the frame the naked eye has. What the goggles' housing throws
 // back is about its own colour times that, so the mask, drawn once in a light of one, is laid in times this pixel.
-Shader "KNvgsLite/MaskLight" {
+Shader "KNvgsVanilla/MaskLight" {
  Properties { _MainTex ("source", 2D) = "black" {} }
  CGINCLUDE
  #include "UnityCG.cginc"

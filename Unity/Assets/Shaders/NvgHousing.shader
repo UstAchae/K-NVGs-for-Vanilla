@@ -8,7 +8,7 @@
 // tube's below them, both in this light (2.0.36: the tube was left dark, and a black ring stood about the screen where the frame
 // with the level in it has it as light as the cup; the user's, 2026-12-20: "T-7 里面有一圈没照到"). Out of focus, as near as it is:
 // the blur (pass 1).
-Shader "KNvgsLite/Housing" {
+Shader "KNvgsVanilla/Housing" {
  Properties { _MainTex ("source", 2D) = "black" {} }
  SubShader {
   Pass {

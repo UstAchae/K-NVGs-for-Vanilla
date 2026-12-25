@@ -1,7 +1,7 @@
 // Reads a mesh back that is not readable on the CPU: each triangle's three vertices (object position, normal, tangent,
 // UV) go to pixels 3 * primitive + j of four float targets. The position's w carries that index + 1, so the pixel order
 // does not depend on which way up the target is.
-Shader "KNvgsLite/MeshRead"
+Shader "KNvgsVanilla/MeshRead"
 {
     SubShader
     {

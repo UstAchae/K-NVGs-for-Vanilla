@@ -8,14 +8,14 @@ using UnityEngine.Rendering;
 using GameEffects = RenderStackStructure.Core.ImageEffects;
 using GameNightVision = RenderStackStructure.ImageEffects.NightVisionStructure.NightVision;
 
-namespace KNvgsLite;
+namespace KNvgsVanilla;
 
 // The night vision laid into the lenses, and the mask about them, where the game would lay its filter over the whole frame:
 // on the end of the command buffer the game fills each frame with its image effects. (From K-3PS-C 3.0.0's EyepieceImage.cs.)
-internal static partial class LiteGoggles
+internal static partial class VanillaGoggles
 {
-    private static readonly int FrameId = Shader.PropertyToID("_KNvgsLiteFrame"), PictureId = Shader.PropertyToID("_KNvgsLitePicture");
-    private static readonly int LightId = Shader.PropertyToID("_KNvgsLiteLight"), LightAId = Shader.PropertyToID("_KNvgsLiteLightA"), LightBId = Shader.PropertyToID("_KNvgsLiteLightB");
+    private static readonly int FrameId = Shader.PropertyToID("_KNvgsVanillaFrame"), PictureId = Shader.PropertyToID("_KNvgsVanillaPicture");
+    private static readonly int LightId = Shader.PropertyToID("_KNvgsVanillaLight"), LightAId = Shader.PropertyToID("_KNvgsVanillaLightA"), LightBId = Shader.PropertyToID("_KNvgsVanillaLightB");
     private static readonly int NightVisionId = Shader.PropertyToID("_NightVision"), GlowId = Shader.PropertyToID("_Glow"), DirectionId = Shader.PropertyToID("_Direction"), ModeId = Shader.PropertyToID("_Mode");
     private static readonly int NightVisionOnId = Shader.PropertyToID("_NightVisionOn");
 
@@ -35,11 +35,11 @@ internal static partial class LiteGoggles
             return false;
         if (_bundle == null)
         {
-            string path = Path.Combine(Path.GetDirectoryName(typeof(LiteGoggles).Assembly.Location) ?? "", "knvgslite.bundle");
+            string path = Path.Combine(Path.GetDirectoryName(typeof(VanillaGoggles).Assembly.Location) ?? "", "knvgsvanilla.bundle");
             if (!File.Exists(path))
             {
                 _bundleFailed = true;
-                Plugin.Log?.LogWarning("Goggles: knvgslite.bundle is not beside the mod's DLL; the night vision stays the game's own.");
+                Plugin.Log?.LogWarning("Goggles: knvgsvanilla.bundle is not beside the mod's DLL; the night vision stays the game's own.");
                 return false;
             }
             _bundle = AssetBundle.LoadFromFileAsync(path);
@@ -62,23 +62,23 @@ internal static partial class LiteGoggles
             Plugin.Log?.LogWarning($"Goggles: the shader {name} is missing or does not run here.");
             return null;
         }
-        _glow = Of("KNvgsLite/Glow");
-        _meshRead = Of("KNvgsLite/MeshRead");
-        _housing = Of("KNvgsLite/Housing");
-        _lensMapMaterial = Of("KNvgsLite/LensMask");
-        _maskLightMaterial = Of("KNvgsLite/MaskLight");
-        _tube = Of("KNvgsLite/IrAdd");
-        _irLight = Of("KNvgsLite/IrLight");
-        _laser = Of("KNvgsLite/Laser");
-        _thermalScreen = Of("KNvgsLite/ThermalScreen");
-        _defocus = Of("KNvgsLite/Defocus");   // (without it, no near blur)
-        Material? binocular = Of("KNvgsLite/Binocular");
+        _glow = Of("KNvgsVanilla/Glow");
+        _meshRead = Of("KNvgsVanilla/MeshRead");
+        _housing = Of("KNvgsVanilla/Housing");
+        _lensMapMaterial = Of("KNvgsVanilla/LensMask");
+        _maskLightMaterial = Of("KNvgsVanilla/MaskLight");
+        _tube = Of("KNvgsVanilla/IrAdd");
+        _irLight = Of("KNvgsVanilla/IrLight");
+        _laser = Of("KNvgsVanilla/Laser");
+        _thermalScreen = Of("KNvgsVanilla/ThermalScreen");
+        _defocus = Of("KNvgsVanilla/Defocus");   // (without it, no near blur)
+        Material? binocular = Of("KNvgsVanilla/Binocular");
         if (binocular == null || _tube == null || _irLight == null || _laser == null || _thermalScreen == null || _glow == null || _meshRead == null || _housing == null || _lensMapMaterial == null || _maskLightMaterial == null)
         {
             _bundleFailed = true;
             return false;
         }
-        Mesh card = new() { name = "K-NVGs-Lite lens card", hideFlags = HideFlags.DontSave };
+        Mesh card = new() { name = "K-NVGs-for-Vanilla lens card", hideFlags = HideFlags.DontSave };
         card.vertices = new Il2CppStructArray<Vector3>(new[] { new Vector3(-1f, -1f, 0f), new Vector3(1f, -1f, 0f), new Vector3(1f, 1f, 0f), new Vector3(-1f, 1f, 0f) });
         card.triangles = new Il2CppStructArray<int>(new[] { 0, 1, 2, 0, 2, 3 });
         _card = card;
@@ -169,7 +169,7 @@ internal static partial class LiteGoggles
         // With an effect of the game's before ours the frame is where they leave it; with none, where they would find it.
         RenderTargetIdentifier target = effects.HasEnabledEffects ? context.GetCameraTarget(point) : context.GetCurrentActive(point);
         CommandBuffer buffer = effects._commandBuffer;
-        buffer.BeginSample("K-NVGs-Lite");
+        buffer.BeginSample("K-NVGs-for-Vanilla");
         RenderTargetIdentifier frame = new(FrameId), picture = new(PictureId);
         buffer.GetTemporaryRT(FrameId, size, FilterMode.Bilinear);
         buffer.Blit(target, frame);
@@ -220,7 +220,7 @@ internal static partial class LiteGoggles
         if (shown || _thermalNow)
             buffer.ReleaseTemporaryRT(pictureId);
         buffer.ReleaseTemporaryRT(FrameId);
-        buffer.EndSample("K-NVGs-Lite");
+        buffer.EndSample("K-NVGs-for-Vanilla");
         Il2.Once($"Goggles: laid into the frame at {point}, {size.graphicsFormat}.");
     }
 

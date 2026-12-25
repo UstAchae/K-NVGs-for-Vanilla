@@ -4,7 +4,7 @@ using EFT.Visual;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace KNvgsLite;
+namespace KNvgsVanilla;
 
 // Infrared lights (a laser device's lamp), seen through the tubes alone. The game lights them for a whole camera's picture
 // while its night vision is on; here the frame is what the naked eye sees, so each is kept out of it and drawn into a layer of
@@ -15,7 +15,7 @@ namespace KNvgsLite;
 // A magnified sight's picture has them the same way, laid in after its own effects (GogglesSight.cs).
 // A tube sees infrared as well as any light, so a lamp counts by its whole strength, not as the pure red the game gives it.
 // (From K-3PS-C 3.0.0's EyepieceIrLights.cs.)
-internal static partial class LiteGoggles
+internal static partial class VanillaGoggles
 {
     private const int MaxIrLights = 16, IrDonePass = 7, IrHoldPass = 3;
     private const float IrColorLeft = 1f / 4096f, IrHeld = 0.1f;   // what is left in the frame; how much of this frame's layer goes into the held one
@@ -141,7 +141,7 @@ internal static partial class LiteGoggles
             // (On the light before the camera culls: one put on later is not run that frame.)
             if (!lamp.Shadowed && lamp.Light.shadows != LightShadows.None && QualitySettings.shadows != ShadowQuality.Disable)
             {
-                lamp.AfterShadow ??= new CommandBuffer { name = "K-NVGs-Lite NVG infrared light after its shadow" };
+                lamp.AfterShadow ??= new CommandBuffer { name = "K-NVGs-for-Vanilla NVG infrared light after its shadow" };
                 lamp.Light.AddCommandBuffer(LightEvent.AfterShadowMap, lamp.AfterShadow);
                 lamp.Shadowed = true;
             }
@@ -174,18 +174,18 @@ internal static partial class LiteGoggles
         if (layer == null || layer.width != width || layer.height != height)
         {
             Drop(ref layer);
-            layer = IrTarget(width, height, main ? "K-NVGs-Lite NVG infrared light" : "K-NVGs-Lite infrared light in the sight");
+            layer = IrTarget(width, height, main ? "K-NVGs-for-Vanilla NVG infrared light" : "K-NVGs-for-Vanilla infrared light in the sight");
         }
         if (_irDone == null)
         {
-            _irDone = new RenderTexture(MaxIrLights, 1, 0, RenderTextureFormat.ARGB32) { name = "K-NVGs-Lite NVG infrared lights drawn", filterMode = FilterMode.Point, hideFlags = HideFlags.DontSave };
+            _irDone = new RenderTexture(MaxIrLights, 1, 0, RenderTextureFormat.ARGB32) { name = "K-NVGs-for-Vanilla NVG infrared lights drawn", filterMode = FilterMode.Point, hideFlags = HideFlags.DontSave };
             _irDone.Create();
         }
         MakeIrResources();
         RenderTargetIdentifier into = new(layer), done = new(_irDone);
         // Now, before anything of this camera's may be drawn into them: the shadow maps may come before the lighting.
         RenderTexture? active = RenderTexture.active;
-        _irClear ??= new CommandBuffer { name = "K-NVGs-Lite NVG infrared light cleared" };
+        _irClear ??= new CommandBuffer { name = "K-NVGs-for-Vanilla NVG infrared light cleared" };
         _irClear.Clear();
         _irClear.SetRenderTarget(done);
         _irClear.ClearRenderTarget(false, true, Color.clear);
@@ -259,7 +259,7 @@ internal static partial class LiteGoggles
     {
         ref CommandBuffer? buffer = ref main ? ref _irMain : ref _irSight;
         ref Camera? on = ref main ? ref _irMainOn : ref _irSightOn;
-        buffer ??= new CommandBuffer { name = main ? "K-NVGs-Lite NVG infrared lights" : "K-NVGs-Lite infrared lights in the sight" };
+        buffer ??= new CommandBuffer { name = main ? "K-NVGs-for-Vanilla NVG infrared lights" : "K-NVGs-for-Vanilla infrared lights in the sight" };
         if (on == null || !Il2.Same(on, camera))
         {
             if (on != null)
@@ -279,7 +279,7 @@ internal static partial class LiteGoggles
             if (_irHistory[i] is { } held && held != null && held.width == width && held.height == height)
                 continue;
             Drop(ref _irHistory[i]);
-            _irHistory[i] = IrTarget(width, height, "K-NVGs-Lite NVG infrared light held");
+            _irHistory[i] = IrTarget(width, height, "K-NVGs-for-Vanilla NVG infrared light held");
             _irHistoryFrame = -10;
         }
         Matrix4x4 jittered = camera.projectionMatrix, steady = camera.nonJitteredProjectionMatrix;
@@ -306,7 +306,7 @@ internal static partial class LiteGoggles
     {
         if (_irBlank == null)
         {
-            _irBlank = new Texture2D(4, 4, TextureFormat.RGBA32, false) { name = "K-NVGs-Lite NVG blank cookie", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            _irBlank = new Texture2D(4, 4, TextureFormat.RGBA32, false) { name = "K-NVGs-for-Vanilla NVG blank cookie", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
             _irBlank.SetPixels32(new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Color32>(16));
             _irBlank.Apply(false, true);
         }
@@ -326,7 +326,7 @@ internal static partial class LiteGoggles
                 float x = (i + 0.5f) / steps, light = Mathf.Clamp01((1f - x) * 5f) / (1f + 25f * x);
                 row[i] = new Color(light, light, light, light);
             }
-            _irFalloff = new Texture2D(steps, 1, TextureFormat.RGBAHalf, false, true) { name = "K-NVGs-Lite NVG falloff", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            _irFalloff = new Texture2D(steps, 1, TextureFormat.RGBAHalf, false, true) { name = "K-NVGs-for-Vanilla NVG falloff", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
             _irFalloff.SetPixels(row);
             _irFalloff.Apply(false, true);
         }
@@ -334,9 +334,9 @@ internal static partial class LiteGoggles
             _irRound = RoundCookie();
         if (_irHard == null || _irSoft == null)
         {
-            _irHard = new Material(_irLight!) { name = "K-NVGs-Lite NVG infrared light, hard shadows", hideFlags = HideFlags.DontSave };
+            _irHard = new Material(_irLight!) { name = "K-NVGs-for-Vanilla NVG infrared light, hard shadows", hideFlags = HideFlags.DontSave };
             _irHard.EnableKeyword("IR_SHADOWS");
-            _irSoft = new Material(_irLight!) { name = "K-NVGs-Lite NVG infrared light, soft shadows", hideFlags = HideFlags.DontSave };
+            _irSoft = new Material(_irLight!) { name = "K-NVGs-for-Vanilla NVG infrared light, soft shadows", hideFlags = HideFlags.DontSave };
             _irSoft.EnableKeyword("IR_SOFT_SHADOWS");
         }
     }
@@ -356,7 +356,7 @@ internal static partial class LiteGoggles
                 pixels[y * size + x] = new Color32(share, share, share, share);
             }
         }
-        Texture2D cookie = new(size, size, TextureFormat.RGBA32, false) { name = "K-NVGs-Lite round cookie", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+        Texture2D cookie = new(size, size, TextureFormat.RGBA32, false) { name = "K-NVGs-for-Vanilla round cookie", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
         cookie.SetPixels32(pixels);
         cookie.Apply(false, true);
         return cookie;

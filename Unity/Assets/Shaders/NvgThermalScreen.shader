@@ -18,7 +18,7 @@
 //    game's motion says this point was, held within this frame's 3 x 3 neighbourhood, blended in. The upscaler's own
 //    history keeps the sub-pixel detail of the leaves and the grass, which comes and goes as the head sways (it
 //    flickered all over the trees and the grass in the user's video, 2026-12-22); followed here it holds still.
-Shader "KNvgsLite/ThermalScreen" {
+Shader "KNvgsVanilla/ThermalScreen" {
  Properties { _MainTex ("picture", 2D) = "black" {} }
  CGINCLUDE
  #include "UnityCG.cginc"

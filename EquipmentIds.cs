@@ -1,7 +1,7 @@
 using EFT;
 using EFT.InventoryLogic;
 
-namespace KNvgsLite;
+namespace KNvgsVanilla;
 
 // The gear a worn item's own settings are kept for (a mount's height, tilt and slide; a helmet's tilt): the gear the
 // player model is dressed from. In a raid that is the player's own; in the hideout the gear worn, also in the shooting

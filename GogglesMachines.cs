@@ -6,7 +6,7 @@ using EFT.SynchronizableObjects;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace KNvgsLite;
+namespace KNvgsVanilla;
 
 // Machines warm in the T-7 (the user's, 2026-12-22 and 2026-12-24: the BTR, the airdrop's plane and the airdrop). The game
 // gives them the heat of their paint, as cold as a wall. Given a temperature the game's own way, as it warms a fired barrel
@@ -14,7 +14,7 @@ namespace KNvgsLite;
 // same numbers in 5.0.0), while the T-7 is down; their materials' own again as it goes up. The BTR's engine runs all
 // raid and warms the hull through; the plane's engines against the cold sky; the crate a little, to be found by, and its
 // signal flare burning. From the game world's own lists, looked at twice a second, each one's renderers collected once.
-internal static partial class LiteGoggles
+internal static partial class VanillaGoggles
 {
     private const float BtrCelsius = 45f, PlaneCelsius = 50f, CrateCelsius = 34f, FlareCelsius = 95f, MachinesEvery = 0.5f;
     private static readonly int TemperatureId = Shader.PropertyToID("_Temperature"), Temperature2Id = Shader.PropertyToID("_Temperature2");

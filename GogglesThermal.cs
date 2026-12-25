@@ -9,7 +9,7 @@ using RenderStackStructure.ThermalVisionStructure;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace KNvgsLite;
+namespace KNvgsVanilla;
 
 // The T-7 in its eyepieces: the game's own thermal draws the frame, and the goggles show it on the screen behind their glass,
 // dark around it (the eyecups are against the face).
@@ -19,7 +19,7 @@ namespace KNvgsLite;
 //    display (NvgThermalScreen.shader, passes 12 and 2).
 // (From K-3PS-C 3.0.0's EyepieceThermal.cs, whose look is agreed. Left there: the camera narrowed to the screen; here it is the
 // game's own first-person camera, which draws the hands and the gun by its own numbers.)
-internal static partial class LiteGoggles
+internal static partial class VanillaGoggles
 {
     internal static bool ThermalBlackHot;
     internal static KeyboardShortcut ThermalNextKey = new(KeyCode.RightArrow), ThermalPreviousKey = new(KeyCode.LeftArrow);
@@ -267,7 +267,7 @@ internal static partial class LiteGoggles
         {
             _heatToDisplay = new Texture2D(HeatToDisplay.Length, 1, TextureFormat.RGBAFloat, false, true)
             {
-                name = "K-NVGs-Lite T-7 curve", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
+                name = "K-NVGs-for-Vanilla T-7 curve", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
             };
             Il2CppStructArray<Color> values = new(HeatToDisplay.Length);
             for (int i = 0; i < HeatToDisplay.Length; i++)
@@ -293,7 +293,7 @@ internal static partial class LiteGoggles
             Drop(ref _heatFrame);
             _heatFrame = new RenderTexture(source.width, source.height, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear)
             {
-                name = "K-NVGs-Lite T-7 frame", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
+                name = "K-NVGs-for-Vanilla T-7 frame", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
             };
             _heatFrame.Create();
         }
@@ -340,7 +340,7 @@ internal static partial class LiteGoggles
     {
         _screenMarks ??= new Texture2D(MarksWide, MarksHigh, TextureFormat.RGBA32, false)
         {
-            name = "K-NVGs-Lite thermal screen marks", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
+            name = "K-NVGs-for-Vanilla thermal screen marks", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
         };
         _screenMarksBlack = ThermalBlackHot;
         _screenMarksZoom = _screenZoom;

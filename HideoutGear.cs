@@ -2,7 +2,7 @@ using Comfort.Common;
 using EFT;
 using EFT.InventoryLogic;
 
-namespace KNvgsLite;
+namespace KNvgsVanilla;
 
 // The hideout's player model dressed from the gear worn, as in a raid. The game dresses it from the shooting range's copy of the
 // gear, filled on entering the range and emptied on leaving it: elsewhere in the hideout there were no goggles on the head. The
@@ -18,7 +18,7 @@ internal static class HideoutGear
     internal static void HeldPostfix(Item? __0, Item? __1, ref Item? __result)
     {
         GamePatches.Ran[(int)GamePatches.Id.HeldWeapon] = true;
-        if (__result == null || __1 == null || _bound == null || !Il2.Same(LiteGoggles.MainPlayer, _bound))
+        if (__result == null || __1 == null || _bound == null || !Il2.Same(VanillaGoggles.MainPlayer, _bound))
             return;
         if (__1.TemplateId == __0!.TemplateId && HeldIn(__1) is Slot held && HeldIn(__0) is Slot worn && held.ID == worn.ID)
             __result = null;

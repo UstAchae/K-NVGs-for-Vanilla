@@ -7,7 +7,7 @@ using EFT.Hideout;
 using EFT.InventoryLogic;
 using HarmonyLib;
 
-namespace KNvgsLite;
+namespace KNvgsVanilla;
 
 // In the hideout the night vision is the worn goggles', as in a raid, also outside the shooting range. The game leaves the worn
 // ones out there and has a filter of its own, on a button of the hideout's screen, which also came on in place of goggles changed
@@ -23,7 +23,7 @@ internal static class HideoutNight
         return found.Count == 1 ? found[0] : null;
     }
 
-    private static HideoutPlayer? Hideout() => LiteGoggles.On ? LiteGoggles.MainPlayer?.TryCast<HideoutPlayer>() : null;
+    private static HideoutPlayer? Hideout() => VanillaGoggles.On ? VanillaGoggles.MainPlayer?.TryCast<HideoutPlayer>() : null;
 
     private static T? Worn<T>(Player player) where T : Il2CppSystem.Object =>
         In<T>(EquipmentIds.Worn(player)?.GetSlot(EquipmentSlot.Headwear)?.ContainedItem);
@@ -73,19 +73,19 @@ internal static class HideoutNight
     internal static bool HandlerPrefix(HideoutPlayer __instance)
     {
         GamePatches.Ran[(int)GamePatches.Id.HideoutNightHandler] = true;
-        return !LiteGoggles.On;
+        return !VanillaGoggles.On;
     }
 
     internal static bool ThermalHandlerPrefix(HideoutPlayer __instance)
     {
         GamePatches.Ran[(int)GamePatches.Id.HideoutThermalHandler] = true;
-        return !LiteGoggles.On;
+        return !VanillaGoggles.On;
     }
 
     internal static bool ButtonPrefix(HideoutScreenOverlay __instance)
     {
         GamePatches.Ran[(int)GamePatches.Id.HideoutNightButton] = true;
-        if (!LiteGoggles.On)
+        if (!VanillaGoggles.On)
             return true;
         __instance._nightVisionButton?.Close();
         return false;

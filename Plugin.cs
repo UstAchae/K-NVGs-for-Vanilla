@@ -7,7 +7,7 @@ using BepInEx.Unity.IL2CPP;
 using BepInEx.Unity.IL2CPP.Configuration;
 using UnityEngine;
 
-namespace KNvgsLite;
+namespace KNvgsVanilla;
 
 // K-3PS-C's goggles before the game's own first-person camera (SPT 5.0.0): only where they stand from the eyes is taken from
 // there. Nothing moves them against the view here, so they are a mask: drawn once from the real model, and again only when
@@ -16,8 +16,8 @@ namespace KNvgsLite;
 [BepInDependency(ThirdPersonGuid, BepInDependency.DependencyFlags.SoftDependency)]
 public sealed class Plugin : BasePlugin
 {
-    public const string PluginGuid = "justachae.nvgslite";
-    public const string PluginName = "K-3PS-C's NVGs Lite";
+    public const string PluginGuid = "justachae.nvgsvanilla";
+    public const string PluginName = "K-3PS-C's NVGs for Vanilla";
     public const string PluginVersion = "1.0.0";
     private const string ThirdPersonGuid = "justachae.thirdpersoncamera";
 
@@ -34,7 +34,7 @@ public sealed class Plugin : BasePlugin
         Bind();
         GamePatches.Install();
         AddComponent<Host>();
-        Log.LogInfo($"K-NVGs-Lite {PluginVersion} loaded.");
+        Log.LogInfo($"K-NVGs-for-Vanilla {PluginVersion} loaded.");
     }
 
     private void Follow<T>(string section, int order, string key, T value, string description, Action<T> set, AcceptableValueBase? range = null)
@@ -50,19 +50,19 @@ public sealed class Plugin : BasePlugin
     private void Bind()
     {
         const string look = "01 夜视仪", mount = "02 夜视仪挂架", heat = "03 T-7 热成像";
-        Follow(look, 0, "总开关", true, "关掉后夜视仪完全按游戏原样显示。", v => LiteGoggles.Enabled = v);
-        Follow(look, 1, "遮罩亮度", 1f, "夜视仪外壳的亮度。它本来就会跟着周围环境变亮变暗，这里是在那之上再乘的倍数。", v => LiteGoggles.MaskBrightness = v, new AcceptableValueRange<float>(0f, 3f));
-        Follow(look, 2, "目镜光晕", false, "目镜的光散到镜片边缘和眼罩上的一圈柔光。", v => LiteGoggles.EyepieceGlow = v);
-        Follow(look, 3, "近处虚化", false, "夜视仪对焦在远处，近处的手、枪和机瞄是虚的，越近越虚，几米外是清楚的。倍镜里的画面不会虚。关掉后近处也是清楚的。只影响夜视仪，T-7 另有开关。", v => LiteGoggles.NearBlurOn = v);
+        Follow(look, 0, "总开关", true, "关掉后夜视仪完全按游戏原样显示。", v => VanillaGoggles.Enabled = v);
+        Follow(look, 1, "遮罩亮度", 1f, "夜视仪外壳的亮度。它本来就会跟着周围环境变亮变暗，这里是在那之上再乘的倍数。", v => VanillaGoggles.MaskBrightness = v, new AcceptableValueRange<float>(0f, 3f));
+        Follow(look, 2, "目镜光晕", false, "目镜的光散到镜片边缘和眼罩上的一圈柔光。", v => VanillaGoggles.EyepieceGlow = v);
+        Follow(look, 3, "近处虚化", false, "夜视仪对焦在远处，近处的手、枪和机瞄是虚的，越近越虚，几米外是清楚的。倍镜里的画面不会虚。关掉后近处也是清楚的。只影响夜视仪，T-7 另有开关。", v => VanillaGoggles.NearBlurOn = v);
         const string only = "只在夜视仪开着、并且没有瞄准时有效。每个支架各自记住自己调好的位置。";
         void Key(int order, string key, KeyCode main, KeyCode with, Action<KeyboardShortcut> set) => Follow(mount, order, key, new KeyboardShortcut(main, with), only, set);
-        Key(0, "挂架升高", KeyCode.Equals, KeyCode.LeftAlt, v => LiteGoggles.RaiseMount = v);
-        Key(1, "挂架降低", KeyCode.Minus, KeyCode.LeftAlt, v => LiteGoggles.LowerMount = v);
-        Key(2, "挂架仰起", KeyCode.Equals, KeyCode.LeftShift, v => LiteGoggles.TiltUp = v);
-        Key(3, "挂架俯下", KeyCode.Minus, KeyCode.LeftShift, v => LiteGoggles.TiltDown = v);
-        Key(4, "挂架往前", KeyCode.Equals, KeyCode.LeftControl, v => LiteGoggles.SlideForward = v);
-        Key(5, "挂架往后", KeyCode.Minus, KeyCode.LeftControl, v => LiteGoggles.SlideBack = v);
-        void Turned(string v) => LiteGoggles.ThermalBlackHot = v == "黑热";
+        Key(0, "挂架升高", KeyCode.Equals, KeyCode.LeftAlt, v => VanillaGoggles.RaiseMount = v);
+        Key(1, "挂架降低", KeyCode.Minus, KeyCode.LeftAlt, v => VanillaGoggles.LowerMount = v);
+        Key(2, "挂架仰起", KeyCode.Equals, KeyCode.LeftShift, v => VanillaGoggles.TiltUp = v);
+        Key(3, "挂架俯下", KeyCode.Minus, KeyCode.LeftShift, v => VanillaGoggles.TiltDown = v);
+        Key(4, "挂架往前", KeyCode.Equals, KeyCode.LeftControl, v => VanillaGoggles.SlideForward = v);
+        Key(5, "挂架往后", KeyCode.Minus, KeyCode.LeftControl, v => VanillaGoggles.SlideBack = v);
+        void Turned(string v) => VanillaGoggles.ThermalBlackHot = v == "黑热";
         ConfigEntry<string> polarity = Config.Bind(heat, "T-7 画面", "白热", new ConfigDescription("白热是越热越亮，黑热是越热越暗。也可以用下面的快捷键切换。", new AcceptableValueList<string>("白热", "黑热"), new ConfigurationManagerAttributes
         {
             Order = 100, DispName = Lang.T("T-7 画面"), Category = Lang.T(heat), Description = Lang.T("白热是越热越亮，黑热是越热越暗。也可以用下面的快捷键切换。"),
@@ -70,13 +70,13 @@ public sealed class Plugin : BasePlugin
         }));
         polarity.SettingChanged += (_, _) => Turned(polarity.Value);
         Turned(polarity.Value);
-        LiteGoggles.ThermalPolarityTurned = () => polarity.Value = polarity.Value == "黑热" ? "白热" : "黑热";
+        VanillaGoggles.ThermalPolarityTurned = () => polarity.Value = polarity.Value == "黑热" ? "白热" : "黑热";
         const string down = "只在 T-7 翻下并打开时有效。";
-        Follow(heat, 1, "切换白热黑热", new KeyboardShortcut(KeyCode.RightArrow), down, v => LiteGoggles.ThermalNextKey = v);
-        Follow(heat, 2, "切换白热黑热（第二个键）", new KeyboardShortcut(KeyCode.LeftArrow), down, v => LiteGoggles.ThermalPreviousKey = v);
-        Follow(heat, 3, "T-7 放大", new KeyboardShortcut(KeyCode.UpArrow), "只在 T-7 翻下并打开时有效。放大到 2 倍，只是把中间拉大，不会更清楚。", v => LiteGoggles.ThermalZoomInKey = v);
-        Follow(heat, 4, "T-7 缩小", new KeyboardShortcut(KeyCode.DownArrow), "按一下回到 1 倍。", v => LiteGoggles.ThermalZoomOutKey = v);
-        Follow(heat, 5, "热成像近处虚化", false, "T-7 的镜头对焦在远处，近处的手和枪是虚的，越近越虚，几米外是清楚的。关掉后近处也是清楚的。", v => LiteGoggles.ThermalNearOn = v);
+        Follow(heat, 1, "切换白热黑热", new KeyboardShortcut(KeyCode.RightArrow), down, v => VanillaGoggles.ThermalNextKey = v);
+        Follow(heat, 2, "切换白热黑热（第二个键）", new KeyboardShortcut(KeyCode.LeftArrow), down, v => VanillaGoggles.ThermalPreviousKey = v);
+        Follow(heat, 3, "T-7 放大", new KeyboardShortcut(KeyCode.UpArrow), "只在 T-7 翻下并打开时有效。放大到 2 倍，只是把中间拉大，不会更清楚。", v => VanillaGoggles.ThermalZoomInKey = v);
+        Follow(heat, 4, "T-7 缩小", new KeyboardShortcut(KeyCode.DownArrow), "按一下回到 1 倍。", v => VanillaGoggles.ThermalZoomOutKey = v);
+        Follow(heat, 5, "热成像近处虚化", false, "T-7 的镜头对焦在远处，近处的手和枪是虚的，越近越虚，几米外是清楚的。关掉后近处也是清楚的。", v => VanillaGoggles.ThermalNearOn = v);
     }
 }
 
@@ -129,9 +129,9 @@ public sealed class Host : MonoBehaviour
 
     public void Start()
     {
-        _preCull = (Camera.CameraCallback)new Action<Camera>(LiteGoggles.PreCull);
+        _preCull = (Camera.CameraCallback)new Action<Camera>(VanillaGoggles.PreCull);
         Camera.onPreCull = Il2CppSystem.Delegate.Combine(_preCull, Camera.onPreCull).Cast<Camera.CameraCallback>();
-        _postRender = (Camera.CameraCallback)new Action<Camera>(LiteGoggles.PostRender);
+        _postRender = (Camera.CameraCallback)new Action<Camera>(VanillaGoggles.PostRender);
         Camera.onPostRender = Il2CppSystem.Delegate.Combine(Camera.onPostRender, _postRender).Cast<Camera.CameraCallback>();
     }
 
@@ -139,7 +139,7 @@ public sealed class Host : MonoBehaviour
     {
         try
         {
-            LiteGoggles.LateUpdate();
+            VanillaGoggles.LateUpdate();
         }
         catch (Exception e)
         {

@@ -6,7 +6,7 @@ using EFT.InventoryLogic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace KNvgsLite;
+namespace KNvgsVanilla;
 
 // A magnified sight looked through with the goggles down: its light leaves the eyepiece through its exit pupil (the
 // objective's diameter over the magnification), and only what of that the goggles' objective takes in reaches the tube. So
@@ -16,13 +16,13 @@ namespace KNvgsLite;
 // objective or the power, and reaches the tube whole, as in the game's own picture (the user's comparison, 2026-12-25).
 // (From K-3PS-C 3.0.0's EyepieceScope.cs. The blur of what is near keeps the sight's picture sharp by itself,
 // GogglesDefocus.cs.)
-internal static partial class LiteGoggles
+internal static partial class VanillaGoggles
 {
     private const int ScreenLightPass = 3;
     private const float DefaultScopeObjective = 0.032f;  // a sight's objective when its name gives none (m)
     // "..._4_16x56" 56 mm; the PSO-1's "4\u00d724"; the Advance Dual Optic's "3_9x_42".
     private static readonly Regex ObjectiveInName = new(@"\d+(?:[.,]\d+)?[x\u00d7]_?(\d+)", RegexOptions.Compiled);
-    private static readonly int DimmedId = Shader.PropertyToID("_KNvgsLiteDimmed");
+    private static readonly int DimmedId = Shader.PropertyToID("_KNvgsVanillaDimmed");
 
     // The sight last looked through: read from its item once, not each frame.
     private static IntPtr _sightOf;

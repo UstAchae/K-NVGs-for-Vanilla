@@ -8,7 +8,7 @@ using EFT.UI.DragAndDrop;
 using JsonType;
 using UnityEngine;
 
-namespace KNvgsLite;
+namespace KNvgsVanilla;
 
 // The left eye's slot of the PVS-14's dual dovetail adapter. K-3PS-C's server part adds it, and a device may be in it in the
 // player's profile; without K-3PS-C's client it had no bone, and what was in it had no model (the user's, 2026-12-25). So with

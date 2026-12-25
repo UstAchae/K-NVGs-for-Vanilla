@@ -32,40 +32,40 @@
 // Pass 21: the picture less _Other; pass 22: the two together, no less than none (the heat over a tube, HeatNear).
 // Pass 23: at the end.
 // Pass 0 is left empty, so the others keep their numbers.
-Shader "KNvgsLite/Defocus" {
+Shader "KNvgsVanilla/Defocus" {
  Properties { _MainTex ("frame", 2D) = "black" {} }
  CGINCLUDE
   #include "UnityCG.cginc"
   // Given by a command buffer (GogglesDefocus.cs), as globals: what changes from pass to pass would hold only its last
   // value as a property of the material. Under names of our own, so that no shader of the game's takes them up.
-  #define _Step _KNvgsLiteNear_Step
-  #define _Radius _KNvgsLiteNear_Radius
-  #define _Mode _KNvgsLiteNear_Mode
-  #define _Sigma _KNvgsLiteNear_Sigma
-  #define _Which _KNvgsLiteNear_Which
-  #define _Thresh _KNvgsLiteNear_Thresh
-  #define _BandHat _KNvgsLiteNear_BandHat
-  #define _EncIn _KNvgsLiteNear_EncIn
-  #define _Far0 _KNvgsLiteNear_Far0
-  #define _Far1 _KNvgsLiteNear_Far1
-  #define _Far2 _KNvgsLiteNear_Far2
-  #define _Far3 _KNvgsLiteNear_Far3
-  #define _ScopeLens _KNvgsLiteNear_ScopeLens
-  #define _LThickW _KNvgsLiteNear_LThickW
-  #define _MaskW _KNvgsLiteNear_MaskW
-  #define _QColor _KNvgsLiteNear_QColor
-  #define _QRad _KNvgsLiteNear_QRad
-  #define _Closed _KNvgsLiteNear_Closed
-  #define _LThickB _KNvgsLiteNear_LThickB
-  #define _MaskB _KNvgsLiteNear_MaskB
-  #define _Seam _KNvgsLiteNear_Seam
-  #define _Region _KNvgsLiteNear_Region
-  #define _RegionLens _KNvgsLiteNear_RegionLens
-  #define _RegionWide _KNvgsLiteNear_RegionWide
-  #define _NearestZ _KNvgsLiteNear_NearestZ
-  #define _History _KNvgsLiteNear_History
+  #define _Step _KNvgsVanillaNear_Step
+  #define _Radius _KNvgsVanillaNear_Radius
+  #define _Mode _KNvgsVanillaNear_Mode
+  #define _Sigma _KNvgsVanillaNear_Sigma
+  #define _Which _KNvgsVanillaNear_Which
+  #define _Thresh _KNvgsVanillaNear_Thresh
+  #define _BandHat _KNvgsVanillaNear_BandHat
+  #define _EncIn _KNvgsVanillaNear_EncIn
+  #define _Far0 _KNvgsVanillaNear_Far0
+  #define _Far1 _KNvgsVanillaNear_Far1
+  #define _Far2 _KNvgsVanillaNear_Far2
+  #define _Far3 _KNvgsVanillaNear_Far3
+  #define _ScopeLens _KNvgsVanillaNear_ScopeLens
+  #define _LThickW _KNvgsVanillaNear_LThickW
+  #define _MaskW _KNvgsVanillaNear_MaskW
+  #define _QColor _KNvgsVanillaNear_QColor
+  #define _QRad _KNvgsVanillaNear_QRad
+  #define _Closed _KNvgsVanillaNear_Closed
+  #define _LThickB _KNvgsVanillaNear_LThickB
+  #define _MaskB _KNvgsVanillaNear_MaskB
+  #define _Seam _KNvgsVanillaNear_Seam
+  #define _Region _KNvgsVanillaNear_Region
+  #define _RegionLens _KNvgsVanillaNear_RegionLens
+  #define _RegionWide _KNvgsVanillaNear_RegionWide
+  #define _NearestZ _KNvgsVanillaNear_NearestZ
+  #define _History _KNvgsVanillaNear_History
   // (the source's texel, given with it)
-  #define _MainTex_TexelSize _KNvgsLiteNearTexel
+  #define _MainTex_TexelSize _KNvgsVanillaNearTexel
   sampler2D _MainTex;
   float4 _MainTex_TexelSize;
   UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);

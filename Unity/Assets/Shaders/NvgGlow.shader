@@ -1,6 +1,6 @@
 // The eyepieces' light alone (pass 0) and a wide soft blur of it, one direction at a time (pass 1), for the glow
 // NvgBinocular.shader lays over the eyepieces.
-Shader "KNvgsLite/Glow" {
+Shader "KNvgsVanilla/Glow" {
  Properties { _MainTex ("source", 2D) = "black" {} }
  CGINCLUDE
  #include "NvgEyes.cginc"

@@ -1,4 +1,4 @@
-namespace KNvgsLite;
+namespace KNvgsVanilla;
 
 // Read by name by BepInEx ConfigurationManager (the F12 window). Only the fields used here are declared.
 internal sealed class ConfigurationManagerAttributes

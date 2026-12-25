@@ -18,7 +18,7 @@
 //    (its camera jittered) blended into the last frames', each pixel's history found from its depth and that camera's
 //    own matrices, now and a frame ago (exact for what stands still; no motion vectors: that camera, rendered out of
 //    turn, has none worth the name), and kept within what this frame has about the pixel.
-Shader "KNvgsLite/IrLight" {
+Shader "KNvgsVanilla/IrLight" {
  Properties { _MainTex ("frame", 2D) = "black" {} }
  SubShader {
   Cull Off ZWrite Off ZTest Always

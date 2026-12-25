@@ -4,7 +4,7 @@ using System.Linq;
 using BepInEx.Configuration;
 using UnityEngine;
 
-namespace KNvgsLite;
+namespace KNvgsVanilla;
 
 // The language of the F12 window and of this mod's own on-screen words: Chinese when the game is set to Chinese, English
 // otherwise (read once at start from the game's own settings file, so a change in game applies on the next start).

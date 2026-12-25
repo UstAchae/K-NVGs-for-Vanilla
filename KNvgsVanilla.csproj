@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <AssemblyName>KNvgsLite</AssemblyName>
-    <RootNamespace>KNvgsLite</RootNamespace>
+    <AssemblyName>KNvgsVanilla</AssemblyName>
+    <RootNamespace>KNvgsVanilla</RootNamespace>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -12,7 +12,7 @@
     <GenerateDependencyFile>false</GenerateDependencyFile>
     <DebugType>none</DebugType>
     <Deterministic>true</Deterministic>
-    <PathMap>$(MSBuildProjectDirectory)=K-NVGs-Lite</PathMap>
+    <PathMap>$(MSBuildProjectDirectory)=K-NVGs-for-Vanilla</PathMap>
     <BaseIntermediateOutputPath>_build\obj\</BaseIntermediateOutputPath>
     <OutputPath>_build\bin\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>

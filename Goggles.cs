@@ -8,11 +8,11 @@ using EFT.InventoryLogic;
 using EFT.Visual;
 using UnityEngine;
 
-namespace KNvgsLite;
+namespace KNvgsVanilla;
 
 // The goggles worn: found on the player's model, how far they are flipped down and how bright their tubes are. The game's own
 // filter over the frame, and its mask, are left out meanwhile. (From K-3PS-C 3.0.0's EyepieceWorn.cs.)
-internal static partial class LiteGoggles
+internal static partial class VanillaGoggles
 {
     internal static bool Enabled = true, EyepieceGlow;
     internal static bool Active { get; private set; }

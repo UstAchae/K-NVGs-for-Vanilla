@@ -4,16 +4,16 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using BeamInfo = RenderStackStructure.LaserBeamStructure.BeamInfo;
 
-namespace KNvgsLite;
+namespace KNvgsVanilla;
 
 // The lasers with the goggles on. The frame is drawn with the game's _NightVisionOn at 0 throughout: a visible laser is in it at
 // its own light, an infrared one not at all, nor seen by the bare eye. They are drawn into a picture of their own, by the game's
 // own formula and numbers for its night vision (NvgLaser.shader), against the frame's depth, and added to the light the tubes are
 // given; a visible one over what the frame has of it. (From K-3PS-C 3.0.0's EyepieceLasers.cs.)
-internal static partial class LiteGoggles
+internal static partial class VanillaGoggles
 {
     private const int SightLightPass = 0, BeamsAddPass = 1;    // NvgIrAdd.shader
-    private static readonly int LaserFactorId = Shader.PropertyToID("_Factor"), BeamsId = Shader.PropertyToID("_IrBeams"), BeamsPictureId = Shader.PropertyToID("_KNvgsLiteNvgBeams"), WithBeamsId = Shader.PropertyToID("_KNvgsLiteNvgWithBeams");
+    private static readonly int LaserFactorId = Shader.PropertyToID("_Factor"), BeamsId = Shader.PropertyToID("_IrBeams"), BeamsPictureId = Shader.PropertyToID("_KNvgsVanillaNvgBeams"), WithBeamsId = Shader.PropertyToID("_KNvgsVanillaNvgWithBeams");
 
     private static readonly int SightLightId = Shader.PropertyToID("_SightLight"), SightFrameId = Shader.PropertyToID("_SightFrame"), SightMetresId = Shader.PropertyToID("_SightMetres");
 

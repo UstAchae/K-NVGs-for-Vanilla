@@ -3,12 +3,12 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace KNvgsLite;
+namespace KNvgsVanilla;
 
 // The two eyes at the eyepieces: how far each half of the frame's eye stands to its own lens, the map of the lenses as that
 // eye sees them, and where across the frame the one eye's view gives way to the other's. Worked out in the view's own frame,
 // and drawn, with the mask, only when something of it has changed. (From K-3PS-C 3.0.0's EyepieceLenses.cs.)
-internal static partial class LiteGoggles
+internal static partial class VanillaGoggles
 {
     private const float EyeNear = 0.00001f, LensMapRange = 1f, RayFar = 2f, RayNear = RayFar / 2e5f;
     private const float EyeShift = 0.8f;            // how far each half's eye comes in to its own lens, as a share of the way
@@ -124,8 +124,8 @@ internal static partial class LiteGoggles
         for (int side = 0; side < 2; side++)
         {
             Vector3 shift = side == 0 ? leftShift : rightShift;
-            RenderTexture lensMap = Target(_lensMaps, side, 24, RenderTextureFormat.ARGB32, "K-NVGs-Lite lens map");
-            RenderTexture glassMap = Target(_glassMaps, side, 0, RenderTextureFormat.RG16, "K-NVGs-Lite glass map");
+            RenderTexture lensMap = Target(_lensMaps, side, 24, RenderTextureFormat.ARGB32, "K-NVGs-for-Vanilla lens map");
+            RenderTexture glassMap = Target(_glassMaps, side, 0, RenderTextureFormat.RG16, "K-NVGs-for-Vanilla glass map");
             DrawLensMap(side, lensMap, glassMap, shift, projection, scale);
             DrawHousing(side, shift, projection);
             int tube = side == 0 ? leftTube : rightTube;
@@ -196,7 +196,7 @@ internal static partial class LiteGoggles
     private static void DrawLensMap(int side, RenderTexture target, RenderTexture glass, Vector3 shift, Matrix4x4 projection, float scale)
     {
         Material material = _lensMapMaterial!;
-        CommandBuffer buffer = _lensMapBuffer ??= new CommandBuffer { name = "K-NVGs-Lite lens map" };
+        CommandBuffer buffer = _lensMapBuffer ??= new CommandBuffer { name = "K-NVGs-for-Vanilla lens map" };
         buffer.Clear();
         buffer.SetRenderTarget(_lensTargets[side] ??= new Il2CppStructArray<RenderTargetIdentifier>(new[] { new RenderTargetIdentifier(target), new RenderTargetIdentifier(glass) }), new RenderTargetIdentifier(target));
         buffer.ClearRenderTarget(true, true, Color.clear);

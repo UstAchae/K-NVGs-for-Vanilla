@@ -11,7 +11,7 @@
 // does not cut it but anything in front of it still hides it. A second target takes the glass alone: where a line of
 // sight meets a lens through the opening, before the rim's falloff and the exit pupil darken it, so that the composite
 // can tell glass that is dark (the eye off the pupil) from no glass at all.
-Shader "KNvgsLite/LensMask" {
+Shader "KNvgsVanilla/LensMask" {
  SubShader {
   Cull Off
   Pass {

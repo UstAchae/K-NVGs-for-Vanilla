@@ -9,7 +9,7 @@ using EFT.InventoryLogic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace KNvgsLite;
+namespace KNvgsVanilla;
 
 // The helmet mount the device hangs from, set as a wearer sets it. A Norotos TATM (vanilla) has a base on the helmet:
 // a plate, a vertical track with a knob on top, and a carriage riding the track; turning the knob runs the carriage up
@@ -34,7 +34,7 @@ namespace KNvgsLite;
 // carriage with its lever, and the two knobs; the arm mesh, under the hinge, the arm, the shoe and its buttons.
 // (From NightVisionMount.cs for the SPT 5.0.0 line. The pieces are no
 // part of the model's levels of detail: they are the finest one's, to which a model shown apart is kept, EyepiecePreview.cs.)
-internal static partial class LiteGoggles
+internal static partial class VanillaGoggles
 {
     private sealed class Mount
     {
@@ -189,7 +189,7 @@ internal static partial class LiteGoggles
     internal static KeyboardShortcut RaiseMount = new KeyboardShortcut(KeyCode.Equals, KeyCode.LeftAlt), LowerMount = new KeyboardShortcut(KeyCode.Minus, KeyCode.LeftAlt);
     internal static KeyboardShortcut TiltUp = new KeyboardShortcut(KeyCode.Equals, KeyCode.LeftShift), TiltDown = new KeyboardShortcut(KeyCode.Minus, KeyCode.LeftShift);
     internal static KeyboardShortcut SlideForward = new KeyboardShortcut(KeyCode.Equals, KeyCode.LeftControl), SlideBack = new KeyboardShortcut(KeyCode.Minus, KeyCode.LeftControl);
-    private static readonly string MountsPath = Path.Combine(BepInEx.Paths.ConfigPath, "justachae.nvgslite.mounts.txt");
+    private static readonly string MountsPath = Path.Combine(BepInEx.Paths.ConfigPath, "justachae.nvgsvanilla.mounts.txt");
     private static Dictionary<string, Vector3>? _mountSettings;   // by the mount item's id: height, tilt, slide
     internal static int MountSettingsVersion;                      // one more each time they are saved: the previews' mounts read them again
 

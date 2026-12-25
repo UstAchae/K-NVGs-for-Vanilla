@@ -5,7 +5,7 @@
 // that a beam was a broken hair.
 // Drawn by DrawProcedural into a picture as large as the frame, against the camera's depth, which may be smaller and is
 // jittered. 0: the beam. 1: the point where it falls.
-Shader "KNvgsLite/Laser" {
+Shader "KNvgsVanilla/Laser" {
  SubShader {
   Cull Off ZWrite Off ZTest Always Blend One One
   CGINCLUDE

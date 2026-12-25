@@ -6,14 +6,14 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace KNvgsLite;
+namespace KNvgsVanilla;
 
 // A magnified sight's own picture as the goggles see it through the sight: the game's night-vision switch off in it, as in the
 // frame, and the infrared lasers and lights laid into it after its own effects, so that its bloom does not spread them.
 // (From K-3PS-C 3.0.0's EyepieceSight.cs.)
-internal static partial class LiteGoggles
+internal static partial class VanillaGoggles
 {
-    private static readonly int SightWithId = Shader.PropertyToID("_KNvgsLiteSightWith"), SightBeamsId = Shader.PropertyToID("_KNvgsLiteSightBeams");
+    private static readonly int SightWithId = Shader.PropertyToID("_KNvgsVanillaSightWith"), SightBeamsId = Shader.PropertyToID("_KNvgsVanillaSightBeams");
 
     private static CommandBuffer? _sightLay;
     private static Camera? _sightOn;
@@ -137,7 +137,7 @@ internal static partial class LiteGoggles
 
     private static void AttachSight(Camera sight)
     {
-        _sightLay ??= new CommandBuffer { name = "K-NVGs-Lite goggles' light in the sight" };
+        _sightLay ??= new CommandBuffer { name = "K-NVGs-for-Vanilla goggles' light in the sight" };
         if (_sightOn != null && Il2.Same(_sightOn, sight))
             return;
         DetachSight();

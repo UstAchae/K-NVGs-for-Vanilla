@@ -4,7 +4,7 @@ using Il2CppInterop.Runtime.InteropTypes;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 
-namespace KNvgsLite;
+namespace KNvgsVanilla;
 
 // Small helpers for the game's IL2CPP objects as BepInEx 6 shows them.
 internal static class Il2

@@ -11,7 +11,7 @@
 // moment when switched on, mottled while the gain settles, and fading like phosphor when switched off.
 // One pass only: the game's SSAA stage blits with every pass of a material.
 // While the device flips with the filter off the eyes are put in at the SSAA stage instead, _NightVision black.
-Shader "KNvgsLite/Binocular" {
+Shader "KNvgsVanilla/Binocular" {
  Properties { _MainTex ("scene", 2D) = "black" {} }
  CGINCLUDE
  #include "NvgEyes.cginc"

@@ -1,12 +1,12 @@
 using System;
 using UnityEngine;
 
-namespace KNvgsLite;
+namespace KNvgsVanilla;
 
 // The eyepieces of the goggles this mod knows, by their models: where each tube's lens and eyecup are and what field it
-// shows. (From LiteGoggles.cs as 2.1.0 has it, whole, also what later steps use: the pods, the sealed cups, the
+// shows. (From VanillaGoggles.cs as 2.1.0 has it, whole, also what later steps use: the pods, the sealed cups, the
 // other mods' devices. The game's own models are the same on SPT 5.0.0, compared 2026-12-23.)
-internal static partial class LiteGoggles
+internal static partial class VanillaGoggles
 {
     private struct Tube
     {

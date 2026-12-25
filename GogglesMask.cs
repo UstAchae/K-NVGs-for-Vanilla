@@ -5,13 +5,13 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace KNvgsLite;
+namespace KNvgsVanilla;
 
 // Where the goggles stand from the eyes, and the mask of them. All of it in the view's own frame (x right, y up, z ahead, the
 // camera at its middle): the head and what it wears are taken as K-3PS-C's camera has them, fixed to its head bone, so nothing
 // of the body's movement comes into it. The mask is each eye's view of the real model in a light of its own, drawn when
 // something of it has changed, and kept.
-internal static partial class LiteGoggles
+internal static partial class VanillaGoggles
 {
     // The head's frame to the view's, as K-3PS-C's camera has it: only to tell which way up the goggles hang.
     private static readonly Quaternion HeadToView = Quaternion.AngleAxis(-90f, Vector3.right) * Quaternion.AngleAxis(-20f, Vector3.up) * Quaternion.AngleAxis(90f, Vector3.forward);
@@ -363,15 +363,15 @@ internal static partial class LiteGoggles
     private static readonly RenderTexture?[] _housings = new RenderTexture?[2];
     private static readonly Dictionary<IntPtr, HousingLook> _housingLooks = new();
     private static readonly int HousingTexId = Shader.PropertyToID("_HousingTex"), HousingBumpId = Shader.PropertyToID("_HousingBump"), HousingColorId = Shader.PropertyToID("_HousingColor"), HousingTileId = Shader.PropertyToID("_HousingTile");
-    private static readonly int HousingUpId = Shader.PropertyToID("_HousingUp"), HousingBackId = Shader.PropertyToID("_HousingBack"), HousingLightId = Shader.PropertyToID("_HousingLight"), HousingDrawnId = Shader.PropertyToID("_KNvgsLiteDrawn");
+    private static readonly int HousingUpId = Shader.PropertyToID("_HousingUp"), HousingBackId = Shader.PropertyToID("_HousingBack"), HousingLightId = Shader.PropertyToID("_HousingLight"), HousingDrawnId = Shader.PropertyToID("_KNvgsVanillaDrawn");
     private static readonly int ItsTexId = Shader.PropertyToID("_MainTex"), ItsBumpId = Shader.PropertyToID("_BumpMap"), ItsColorId = Shader.PropertyToID("_Color");
     private static readonly MaterialPropertyBlock _block = new();
 
     private static void DrawHousing(int side, Vector3 shift, Matrix4x4 projection)
     {
-        CommandBuffer buffer = _housingBuffer ??= new CommandBuffer { name = "K-NVGs-Lite mask" };
+        CommandBuffer buffer = _housingBuffer ??= new CommandBuffer { name = "K-NVGs-for-Vanilla mask" };
         buffer.Clear();
-        RenderTexture housing = Target(_housings, side, 0, RenderTextureFormat.ARGB32, "K-NVGs-Lite mask");
+        RenderTexture housing = Target(_housings, side, 0, RenderTextureFormat.ARGB32, "K-NVGs-for-Vanilla mask");
         buffer.SetGlobalVector(HousingUpId, new Vector4(0f, 1f, 0f, 0f));
         buffer.SetGlobalVector(HousingBackId, new Vector4(0f, 0f, -1f, 0f));
         buffer.SetGlobalVector(HousingLightId, _thermalNow
@@ -413,7 +413,7 @@ internal static partial class LiteGoggles
             if (!part.Shown || part.Skin == null)
                 continue;
             if (part.Baked == null)
-                part.Baked = new Mesh { name = "K-NVGs-Lite piece", hideFlags = HideFlags.DontSave };
+                part.Baked = new Mesh { name = "K-NVGs-for-Vanilla piece", hideFlags = HideFlags.DontSave };
             part.Skin.BakeMesh(part.Baked, true);
         }
     }
@@ -436,13 +436,13 @@ internal static partial class LiteGoggles
     private const float MaskLightSeconds = 0.2f, MaskLightMost = 1f, MaskLightLeast = 0.0004f;
     private static RenderTexture? _maskLight;
     private static bool _maskLightKnown;
-    private static readonly int MaskLightId = Shader.PropertyToID("_MaskLight"), MaskFewId = Shader.PropertyToID("_KNvgsLiteFew"), MaskStepId = Shader.PropertyToID("_MaskStep"), MaskToneId = Shader.PropertyToID("_MaskTone");
+    private static readonly int MaskLightId = Shader.PropertyToID("_MaskLight"), MaskFewId = Shader.PropertyToID("_KNvgsVanillaFew"), MaskStepId = Shader.PropertyToID("_MaskStep"), MaskToneId = Shader.PropertyToID("_MaskTone");
 
     private static void MeasureLight(CommandBuffer buffer, RenderTargetIdentifier frame)
     {
         if (_maskLight == null)
         {
-            _maskLight = new RenderTexture(1, 1, 0, RenderTextureFormat.ARGBHalf) { name = "K-NVGs-Lite light", hideFlags = HideFlags.DontSave };
+            _maskLight = new RenderTexture(1, 1, 0, RenderTextureFormat.ARGBHalf) { name = "K-NVGs-for-Vanilla light", hideFlags = HideFlags.DontSave };
             _maskLight.Create();
             _maskLightKnown = false;
         }

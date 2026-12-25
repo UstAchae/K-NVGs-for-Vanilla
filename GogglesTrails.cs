@@ -3,19 +3,19 @@ using RenderStackStructure.DLSS;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace KNvgsLite;
+namespace KNvgsVanilla;
 
 // The heat without trails under DLSS (the user's, 2026-12-24). SPT 5.0.0's DLSS (310.9) keeps, in a picture as flat as the
 // heat, what stood before the background for some five frames after it has gone, though its motion is right: made again
 // offline with the game's own library. So right after the main camera's DLSS, while the goggles' picture is the heat, what
 // it made is held to this frame's own picture, only where something nearer stood a moment ago and has left
 // (NvgThermalScreen.shader, 13 and 14). DLSS itself, its history and everything else on the frame are as they were.
-internal static partial class LiteGoggles
+internal static partial class VanillaGoggles
 {
     private const int GonePass = 13, GoneMendPass = 14;
     private const float GoneFrames = 8f;                  // how long after it has left
     private static readonly int GoneId = Shader.PropertyToID("_Gone"), GoneWasId = Shader.PropertyToID("_GoneWas"), GoneInputId = Shader.PropertyToID("_GoneInput"),
-        GoneJitterId = Shader.PropertyToID("_GoneJitter"), GoneMadeId = Shader.PropertyToID("_KNvgsLiteGoneMade");
+        GoneJitterId = Shader.PropertyToID("_GoneJitter"), GoneMadeId = Shader.PropertyToID("_KNvgsVanillaGoneMade");
     private static readonly RenderTexture?[] _gone = new RenderTexture?[2];
     private static int _goneAt, _goneFrame = -10;
     private static bool _mainUpscale;                     // the main camera's DLSS is being recorded
@@ -47,7 +47,7 @@ internal static partial class LiteGoggles
             Drop(ref _gone[i]);
             RenderTexture fresh = new RenderTexture(input.width, input.height, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear)
             {
-                name = "K-NVGs-Lite T-7 gone", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
+                name = "K-NVGs-for-Vanilla T-7 gone", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
             };
             fresh.Create();
             _gone[i] = fresh;

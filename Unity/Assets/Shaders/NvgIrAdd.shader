@@ -1,5 +1,5 @@
 // The infrared lasers and lights added to the light the tubes are given. (Passes of K-3PS-C 3.0.0's NvgTube.shader.)
-Shader "KNvgsLite/IrAdd" {
+Shader "KNvgsVanilla/IrAdd" {
  Properties { _MainTex ("source", 2D) = "black" {} }
  SubShader {
   // 0: a magnified sight's lens, its mesh drawn over the frame the tube is given: what is there at _SightLight of its light
