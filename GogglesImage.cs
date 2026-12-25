@@ -67,8 +67,12 @@ internal static partial class LiteGoggles
         _housing = Of("KNvgsLite/Housing");
         _lensMapMaterial = Of("KNvgsLite/LensMask");
         _maskLightMaterial = Of("KNvgsLite/MaskLight");
+        _tube = Of("KNvgsLite/IrAdd");
+        _irLight = Of("KNvgsLite/IrLight");
+        _laser = Of("KNvgsLite/Laser");
+        _thermalScreen = Of("KNvgsLite/ThermalScreen");
         Material? binocular = Of("KNvgsLite/Binocular");
-        if (binocular == null || _glow == null || _meshRead == null || _housing == null || _lensMapMaterial == null || _maskLightMaterial == null)
+        if (binocular == null || _tube == null || _irLight == null || _laser == null || _thermalScreen == null || _glow == null || _meshRead == null || _housing == null || _lensMapMaterial == null || _maskLightMaterial == null)
         {
             _bundleFailed = true;
             return false;
@@ -167,16 +171,26 @@ internal static partial class LiteGoggles
         RenderTargetIdentifier frame = new(FrameId), picture = new(PictureId);
         buffer.GetTemporaryRT(FrameId, size, FilterMode.Bilinear);
         buffer.Blit(target, frame);
-        MeasureLight(buffer, frame);
-        Material? filter = Active ? Filter()?._nightVisionEffect?._material : null;
+        // (Sealed against the face, the thermal goggles' housing has a light of its own: DrawHousing.)
+        if (_thermalNow)
+            _binocular!.SetTexture(MaskLightId, Texture2D.whiteTexture);
+        else
+            MeasureLight(buffer, frame);
+        Material? filter = Active && !_device.Thermal ? Filter()?._nightVisionEffect?._material : null;
         bool shown = filter != null, glow = EyepieceGlow && shown;
         if (shown)
         {
             filter!.EnableKeyword(GameNightVision.NightVisionNoiseKeyword);
             buffer.GetTemporaryRT(PictureId, size, FilterMode.Bilinear);
-            buffer.Blit(frame, picture, filter);
+            RenderTargetIdentifier reaching = frame;
+            bool beams = WithBeams(buffer, ref reaching, size, camera);   // the infrared lasers and lights
+            buffer.Blit(reaching, picture, filter);
+            if (beams)
+                buffer.ReleaseTemporaryRT(WithBeamsId);
             buffer.SetGlobalTexture(NightVisionId, picture);
         }
+        else if (_thermalNow)
+            ComposeHeat(buffer, frame, size);
         else
             buffer.SetGlobalTexture(NightVisionId, new RenderTargetIdentifier(Texture2D.blackTexture));
         if (glow)
@@ -186,7 +200,7 @@ internal static partial class LiteGoggles
         buffer.Blit(frame, target, _binocular, 0);
         if (glow)
             buffer.ReleaseTemporaryRT(LightAId);
-        if (shown)
+        if (shown || _thermalNow)
             buffer.ReleaseTemporaryRT(PictureId);
         buffer.ReleaseTemporaryRT(FrameId);
         buffer.EndSample("K-NVGs-Lite");
@@ -229,8 +243,10 @@ internal static partial class LiteGoggles
     internal static bool MaskPrefix(RenderStackStructure.ImageEffects.TextureMaskStructure.TextureMask __instance, ref RenderResult __result)
     {
         GamePatches.Ran[(int)GamePatches.Id.NightMask] = true;
-        // (One mask for both kinds of goggles: only the night vision's.)
-        if (!FilterOff || _broken || Filter() is not { On: true } filter || !Il2.Same(__instance, filter._textureMaskEffect) || !Il2.Same(__instance._camera, GameCamera))
+        // (One mask for both kinds of goggles: left out for the kind that is on.)
+        bool night = FilterOff && Filter() is { On: true } filter && Il2.Same(__instance, filter._textureMaskEffect);
+        bool thermal = !night && HeatOff && HeatFilter() is { On: true } heat && Il2.Same(__instance, heat._textureMaskEffect);
+        if (!night && !thermal || _broken || !Il2.Same(__instance._camera, GameCamera))
             return true;
         __result = RenderResult.Skip;
         return false;

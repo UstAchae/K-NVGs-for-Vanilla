@@ -17,9 +17,6 @@ internal static partial class LiteGoggles
     internal static bool Enabled = true, EyepieceGlow;
     internal static bool Active { get; private set; }
 
-    // The goggles this mod has been looked over with so far; any other is left to the game.
-    private static readonly string[] Supported = { "nvg_l3_gpnvg-18_anvis_LOD0" };
-
     private const int CentreLensA = 0, CentreLensB = 2;   // each eyecup's first lens; which is left is decided against the view
     private const int SearchFrames = 30, UnknownFrames = 300;
     private const float HoldFilterSeconds = 3f, FlipSettleSeconds = 3f;
@@ -44,8 +41,9 @@ internal static partial class LiteGoggles
     private static bool HoldFilter => Time.time < _holdFilterUntil && !_ready;
     // The game's filter to be left out: with goggles of this mod's on the head, up or down, also while the game's switching and
     // theirs are a moment apart; and as they are taken off while on, until the game's own switching is through.
-    private static bool FilterOff => _held && (Active || BinocularOn || _ready || HoldFilter || Time.time < _goingUntil);
-    private static float _holdFilterUntil = -1f, _goingUntil = -1f;
+    // (Night vision's; thermal goggles': HeatOff.)
+    private static bool FilterOff => _held && (Time.time < _goingUntil || !_heat && (Active || BinocularOn || _ready || HoldFilter));
+    private static float _holdFilterUntil = -1f, _goingUntil = -1f, _heatGoingUntil = -1f;
 
     private static int _readFrame = -1;
     private static Player? _player;
@@ -84,7 +82,7 @@ internal static partial class LiteGoggles
             if (!_held)
                 return;
             _held = false;
-            _goingUntil = _holdFilterUntil = -1f;
+            _goingUntil = _heatGoingUntil = _holdFilterUntil = -1f;
             Release();
             if (!range && player != null)
                 SwitchOffPastRange(player);
@@ -98,28 +96,35 @@ internal static partial class LiteGoggles
 
     private static void Update(Player player)
     {
-        NightVisionComponent? item = player.NightVisionObserver?.Component;
+        Goggles item = new(player.NightVisionObserver?.Component, player.ThermalVisionObserver?.Component);
+        _heat = item.Heat != null;
         if (!LoadShaders())
         {
             if (!_bundleFailed)
                 _holdFilterUntil = Time.time + HoldFilterSeconds;
             return;
         }
-        NightVisionController? filter = Filter();
-        bool filterOn = filter is { On: true };
-        if (_body is null && item == null && !filterOn)
+        NightVisionController? night = Filter();
+        ThermalVisionController? thermal = HeatFilter();
+        bool nightOn = night is { On: true }, heatOn = thermal is { On: true };
+        if (_body is null && !item.There && !nightOn && !heatOn && !_heatHeld)
             return;
-        bool gone = _body == null || !_body.gameObject.activeInHierarchy || !Il2.Same(_body.root, player.transform.root) || item != null && item.Pointer != _attachedFor;
+        bool gone = _body == null || !_body.gameObject.activeInHierarchy || !Il2.Same(_body.root, player.transform.root) || item.There && item.Pointer != _attachedFor;
         if (gone && _body is not null)
         {
+            bool heat = _device.Thermal;
             Release();
-            if (filterOn)
+            if (!heat && nightOn)
                 _goingUntil = Time.time + HoldFilterSeconds;
+            if (heat && heatOn)
+                _heatGoingUntil = Time.time + HoldFilterSeconds;
             _searchedFrame = -1000;
         }
-        if (!filterOn)
+        if (!nightOn)
             _goingUntil = -1f;
-        if (_body is null && item != null)
+        if (!heatOn)
+            _heatGoingUntil = -1f;
+        if (_body is null && item.There)
         {
             // (A moment held off as another pair is on: its model comes a little after.)
             if (item.Pointer != _unknown && item.Pointer != _soughtFor)
@@ -133,27 +138,28 @@ internal static partial class LiteGoggles
             {
                 _searchedFrame = Time.frameCount;
                 if (FindDevice(player, item, out Device kind, out NightVisionDevice? worn, out bool unknown) is { } found)
-{
-                    Attach(found, kind, worn!, player);
+                {
+                    Attach(found, kind, worn, player, item);
                     _attachedFor = item.Pointer;
                 }
                 if (unknown)
                 {
                     _unknown = item.Pointer;
-                    _holdFilterUntil = _goingUntil = -1f;
+                    _holdFilterUntil = _goingUntil = _heatGoingUntil = -1f;
                 }
             }
         }
         bool present = _body is not null;
-        _ready = present && filter != null && ImageReady;
-        bool switchedOn = _ready && item?.Togglable is { On: true };
+        GameEffect filter = _heat ? new(null, thermal) : new(night, null);
+        _ready = present && filter.There && ImageReady;
+        bool switchedOn = _ready && item.Togglable is { On: true };
         _split = _ready ? FlipProgress(switchedOn) : 0f;
         if (!switchedOn)
             _alreadyOn = false;
         KeepInStep(player, item, filter, switchedOn);
-        filterOn = filter is { On: true };
+        bool filterOn = filter.On;
         // The picture comes on once the goggles are down and the game's own switching is through, as in the vanilla view.
-        bool powered = switchedOn && _split >= 0.999f && filterOn && (_alreadyOn || !filter!.InProcessSwitching);
+        bool powered = switchedOn && _split >= 0.999f && filterOn && (_alreadyOn || !filter.InProcessSwitching);
         float power = present ? Power(powered) : 0f;
         bool was = Active;
         Active = _ready && (powered || power > 0.01f && filterOn);
@@ -161,6 +167,11 @@ internal static partial class LiteGoggles
             Plugin.Log?.LogInfo($"Goggles: switched off; the mask was drawn {_drawings} times for {_laidFrames} frames.");
         if (Active)
             Il2.Once($"Goggles: {_device.Node}'s tubes on.");
+        _thermalNow = Active && _heat && _device.Thermal && _split >= 0.999f;
+        HoldHeat(thermal, HeatOff && !_thermalNow);
+        KeepAirLightsOff(_thermalNow);
+        UpdateThermalKeys(_thermalNow);
+        WarmMachines(_thermalNow);
         KeepGlow(present ? _worn : null);
         if (present)
             UpdateMount(player);
@@ -187,16 +198,16 @@ internal static partial class LiteGoggles
     // Left with the goggles on: the game's own, that goes on without them, is switched off with them.
     private static void SwitchOffPastRange(Player player)
     {
-        if (_hideout is not null && player.NightVisionObserver?.Component?.Togglable is { On: true })
+        if (_hideout is not null && new Goggles(player.NightVisionObserver?.Component, player.ThermalVisionObserver?.Component).Togglable is { On: true })
         {
             _hideout.ToggleNightVision();
-            Il2.Once("Goggles: the shooting range left with them on; the hideout's own night vision switched off.");
+            Il2.Once("Goggles: the shooting range left with them on; the hideout's own switched off.");
         }
     }
 
     private static readonly EquipmentSlot[] FaceSlots = { EquipmentSlot.Headwear, EquipmentSlot.FaceCover, EquipmentSlot.Eyewear };
 
-    private static Transform? FindDevice(Player player, NightVisionComponent item, out Device kind, out NightVisionDevice? worn, out bool unknownModel)
+    private static Transform? FindDevice(Player player, Goggles item, out Device kind, out NightVisionDevice? worn, out bool unknownModel)
     {
         unknownModel = false;
         kind = Devices[0];
@@ -210,9 +221,15 @@ internal static partial class LiteGoggles
         {
             if (!body.SlotViews.TryGetByKey(slot, out PlayerBody.SlotView? view) || view == null || view.Model == null)
                 continue;
+            if (item.Heat != null)
+            {
+                if (HeatOn(view.Model, out kind) is { } screen)
+                    return screen;
+                continue;
+            }
             foreach (NightVisionDevice device in view.Model.GetComponentsInChildren<NightVisionDevice>(true))
             {
-                bool its = Il2.Same(device._nightVision, item);
+                bool its = Il2.Same(device._nightVision, item.Night);
                 if ((its || other == null) && KnownOn(device, out Device known) is { } node)
                 {
                     kind = known;
@@ -232,14 +249,15 @@ internal static partial class LiteGoggles
         return null;
     }
 
-    private static Transform? KnownOn(Component device, out Device kind)
+    // Thermal goggles, by their node's name alone: the T-7's prefab has no component of the game's for them.
+    private static Transform? HeatOn(GameObject model, out Device kind)
     {
-        foreach (Transform node in device.GetComponentsInChildren<Transform>(true))
+        foreach (Transform node in model.GetComponentsInChildren<Transform>(true))
         {
             string name = node.name;
             foreach (Device known in Devices)
             {
-                if (name != known.Node || Array.IndexOf(Supported, name) < 0 || !node.gameObject.activeInHierarchy)
+                if (!known.Thermal || name != known.Node || !node.gameObject.activeInHierarchy)
                     continue;
                 kind = known;
                 return node;
@@ -247,6 +265,38 @@ internal static partial class LiteGoggles
         }
         kind = Devices[0];
         return null;
+    }
+
+    private static Transform? KnownOn(Component device, out Device kind)
+    {
+        foreach (Transform node in device.GetComponentsInChildren<Transform>(true))
+        {
+            string name = node.name;
+            foreach (Device known in Devices)
+            {
+                // (The fusion goggles are other mods' and not on this version of the game yet.)
+                if (name != known.Node || known.Fusion || !node.gameObject.activeInHierarchy)
+                    continue;
+                kind = known;
+                return FrameOf(node, known, device.transform);
+            }
+        }
+        kind = Devices[0];
+        return null;
+    }
+
+    // The node the lenses' places are given in: the goggles' own, or for the PVS-31A the bridge between its pods.
+    private static Transform FrameOf(Transform node, Device kind, Transform within)
+    {
+        if (kind.Frame != null)
+        {
+            foreach (Transform other in within.GetComponentsInChildren<Transform>(true))
+            {
+                if (other.name == kind.Frame)
+                    return other;
+            }
+        }
+        return node;
     }
 
     private static T? Above<T>(Transform from) where T : Component
@@ -260,7 +310,7 @@ internal static partial class LiteGoggles
         return null;
     }
 
-    private static void Attach(Transform body, Device kind, NightVisionDevice device, Player player)
+    private static void Attach(Transform body, Device kind, NightVisionDevice? device, Player player, Goggles item)
     {
         Transform? head = player.PlayerBones?.Head?.Original;
         if (head == null)
@@ -269,13 +319,13 @@ internal static partial class LiteGoggles
         _body = body;
         _worn = device;
         _head = head;
-        _alreadyOn = device._nightVision?.Togglable is { On: true };
+        _alreadyOn = (device != null ? device._nightVision?.Togglable : item.Togglable) is { On: true };
         _rotator = Above<CurveRotator>(body);
         if (!BindPlaces())
         {
             Il2.Once("Goggles: they do not hang on the player's head; they are left to the game.");
             _body = null;
-            _unknown = device._nightVision?.Pointer ?? IntPtr.Zero;
+            _unknown = item.Pointer;
             return;
         }
         Plugin.Log?.LogInfo($"Goggles: {kind.Node} found on the head, under {_slot!.name}; {(_rotator != null ? "it flips" : "it does not flip")}; {_parts.Count} parts.");
@@ -284,6 +334,10 @@ internal static partial class LiteGoggles
     private static void Release()
     {
         _ready = Active = _direct = false;
+        ReleaseThermal();
+        ReleaseIrLights();
+        ReleaseBeams();
+        ReleaseSightPicture();
         ReleaseMount();
         KeepGlow(null);
         KeepAmbient(false);
@@ -343,9 +397,9 @@ internal static partial class LiteGoggles
     private static float _apartSince = -1f;
     private static int _tries;
 
-    private static void KeepInStep(Player player, NightVisionComponent? item, NightVisionController? filter, bool switchedOn)
+    private static void KeepInStep(Player player, Goggles item, GameEffect filter, bool switchedOn)
     {
-        if (!_ready || item == null || filter == null || filter.On == switchedOn)
+        if (!_ready || !item.There || !filter.There || filter.On == switchedOn)
         {
             _apartSince = -1f;
             _tries = 0;
@@ -361,15 +415,27 @@ internal static partial class LiteGoggles
         _apartSince = Time.time;
         _tries++;
         if (_tries == 1)
-            Plugin.Log?.LogInfo($"Goggles: they are {(switchedOn ? "on" : "off")} and the game's night vision is not; told again.");
+            Plugin.Log?.LogInfo($"Goggles: they are {(switchedOn ? "on" : "off")} and the game's {(_heat ? "thermal" : "night vision")} is not; told again.");
         if (_tries <= ToldFirst)
         {
-            player.NightVisionObserver?.OnSet();
+            if (_heat)
+                player.ThermalVisionObserver?.OnSet();
+            else
+                player.NightVisionObserver?.OnSet();
             return;
         }
-        if (switchedOn && item.Template != null)
-            filter.ApplyTemplate(item.Template.Cast<INightVisionComponentTemplate>());
-        filter.StartSwitch(switchedOn);
+        if (filter.Heat != null)
+        {
+            if (switchedOn && item.Heat?.Template != null)
+                filter.Heat.ApplyTemplate(item.Heat.Template);
+            filter.Heat.StartSwitch(switchedOn);
+        }
+        else if (filter.Night != null)
+        {
+            if (switchedOn && item.Night?.Template != null)
+                filter.Night.ApplyTemplate(item.Night.Template.Cast<INightVisionComponentTemplate>());
+            filter.Night.StartSwitch(switchedOn);
+        }
     }
 
     // The game's near blur with its night vision on ran over the edge of the picture in the lenses: left out meanwhile.
@@ -470,7 +536,7 @@ internal static partial class LiteGoggles
         composite.SetVector(TubePowerId, power);
         composite.SetVector(TubeMottleId, mottle);
         composite.SetVector(PowerId, new Vector4(0f, 0f, Time.frameCount, 0f));
-        composite.SetVector(LampId, new Vector4(LensBrightness, EyepieceGlow ? GlowStrength : 0f, Distortion, FieldEdge * Mathf.Deg2Rad));
+        composite.SetVector(LampId, new Vector4(_device.Thermal ? 1f : LensBrightness, EyepieceGlow ? GlowStrength : 0f, _device.Thermal ? 0f : Distortion, FieldEdge * Mathf.Deg2Rad));
         return brightest;
     }
 
@@ -484,6 +550,32 @@ internal static partial class LiteGoggles
         _darkened = device;
         if (device != null && device._light is { } light && light != null && light.enabled)
             light.enabled = false;
+    }
+
+    // Each camera about to cull: the infrared lights out of its picture, and into the tubes'.
+    internal static void PreCull(Camera camera)
+    {
+        if (!_held && _irFor is null && _sightPlain is null)
+            return;
+        try
+        {
+            if (Il2.Same(camera, GameCamera))
+                HoldIrLights(camera, FilterOff, Active && !_thermalNow && !_device.Thermal);
+            else if (IsSight(camera))
+                OnSightPreCull(camera);
+        }
+        catch (Exception e)
+        {
+            Il2.Once($"Goggles: the infrared lights failed (said once): {e}");
+        }
+    }
+
+    internal static void PostRender(Camera camera)
+    {
+        if (_irFor is null && _sightPoints.Count == 0)
+            return;
+        GiveIrLightsBack(camera);
+        ShowSightPoints();
     }
 
     // The model about to go: the mount made whole first, and the renderers this mod hung on it and has taken off again off the

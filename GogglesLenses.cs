@@ -14,6 +14,7 @@ internal static partial class LiteGoggles
     private const float EyeShift = 0.8f;            // how far each half's eye comes in to its own lens, as a share of the way
     private const float Overscan = 0.06f;           // each eye's view past the middle of the frame, as a share of it
     private const float TubeFieldFade = 5f;         // the field fades out over this past its edge (half the device's FieldDegrees)
+    private const float TubeRectFade = 0.012f;      // in tangent
     private const float DistortionNear = 0.03f, DistortionFar = 0.15f;   // none at the eyecup; full well back from it
     private const float ApartWidest = 30f, ApartWidestFade = 10f;        // degrees, the two glasses' radii together
     private const float EyeClear = 0.002f;          // m: an eye kept this far before its eyepiece's rim
@@ -41,7 +42,7 @@ internal static partial class LiteGoggles
     private static int _outWidth = 1, _outHeight = 1;   // the size the frame is shown at
     // What the mask was last drawn for, beside the goggles' own places.
     private static Matrix4x4 _drawnProjection;
-    private static float _drawnSplit;
+    private static float _drawnSplit, _drawnOwnLight;
     private static bool _drawnActive;
     private static int _drawnWidth, _drawnHeight, _drawings, _laidFrames;
 
@@ -64,30 +65,35 @@ internal static partial class LiteGoggles
     {
         Matrix4x4 steady = camera.nonJitteredProjectionMatrix;
         float scale = Scale;
-        bool sameView = Near(steady, _drawnProjection) && _split == _drawnSplit && Active == _drawnActive && _outWidth == _drawnWidth && _outHeight == _drawnHeight
+        Material composite = _binocular!;
+        // Which eyecup is the left one.
+        float a = Place(CentreLensA).x, b = Place(CentreLensB).x;
+        int leftTube = a <= b ? CentreLensA : CentreLensB, rightTube = a <= b ? CentreLensB : CentreLensA;
+        SetThermalMarks(composite, leftTube, rightTube);
+        float ownLight = _thermalNow ? MaskBrightness : -1f;
+        bool sameView = ownLight == _drawnOwnLight && Near(steady, _drawnProjection) && _split == _drawnSplit && Active == _drawnActive && _outWidth == _drawnWidth && _outHeight == _drawnHeight
             && Array.TrueForAll(_housings, t => t != null && t.IsCreated()) && Array.TrueForAll(_lensMaps, t => t != null && t.IsCreated()) && Array.TrueForAll(_glassMaps, t => t != null && t.IsCreated());
         _laidFrames++;
         if (!_maskStale && sameView)
             return;
         (_drawnProjection, _drawnSplit, _drawnActive, _drawnWidth, _drawnHeight) = (steady, _split, Active, _outWidth, _outHeight);
+        _drawnOwnLight = ownLight;
         _maskStale = false;
         _drawings++;
         BakeSkins();
         foreach (Part part in _parts)
             (part.At, part.WasShown) = (part.FromCamera, part.Shown);
 
-        Material composite = _binocular!;
         composite.SetMatrix(NightVisionVpId, steady * ViewFrame);
         for (int i = 0; i < 4; i++)
             composite.SetVector(TubeAxisIds[i], FieldAxis(i));
         float halfField = _device.FieldDegrees * 0.5f;
         composite.SetVector(TubeFieldId, new Vector4(Mathf.Cos((halfField + TubeFieldFade) * Mathf.Deg2Rad), Mathf.Cos(halfField * Mathf.Deg2Rad), 0f, 0f));
-        composite.SetVector(TubeRectId, Vector4.zero);
+        Vector2 rect = _device.FieldRect;
+        composite.SetVector(TubeRectId, rect.x > 0f ? new Vector4(Mathf.Tan(rect.x * 0.5f * Mathf.Deg2Rad), Mathf.Tan(rect.y * 0.5f * Mathf.Deg2Rad), TubeRectFade, 0f) : Vector4.zero);
         composite.SetVector(TubeUpId, Vector3.up);
 
-        // Which eyecup is the left one; each eye moved toward its own lens, as far as the goggles are down.
-        float a = Place(CentreLensA).x, b = Place(CentreLensB).x;
-        int leftTube = a <= b ? CentreLensA : CentreLensB, rightTube = a <= b ? CentreLensB : CentreLensA;
+        // Each eye moved toward its own lens, as far as the goggles are down.
         float comesIn = EyeShift * _split;
         Vector3 leftShift = KeptClear(leftTube, Vector3.right * (Mathf.Min(a, b) * comesIn), scale), rightShift = KeptClear(rightTube, Vector3.right * (Mathf.Max(a, b) * comesIn), scale);
 

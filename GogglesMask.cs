@@ -70,7 +70,7 @@ internal static partial class LiteGoggles
 
     private static bool BindPlaces()
     {
-        Transform root = _worn!.transform;
+        Transform root = _worn != null ? _worn.transform : _body!;
         for (Transform? t = root.parent; t != null && t.parent != null; t = t.parent)
         {
             if (t.name.StartsWith("mod_nvg", StringComparison.Ordinal))
@@ -192,9 +192,23 @@ internal static partial class LiteGoggles
     private static bool _centred, _centredReversed;
     private static Transform? _centredMount;
 
+    // How far an eye stands from its eyepiece: back from the least it is made to be seen into from, until the tube's field all but
+    // fills its glass (at 25 mm for every one the glass was far wider than the picture in it). At the GPNVG-18 that is where the
+    // user slid it to by hand, 49 mm. Not out of an eyecup that closes against the face.
+    private const float FieldInGlass = 0.9f;
+
+    private static float EyeDistance()
+    {
+        float rim = _device.CupYields ? 0f : Mathf.Max(_device.RimHeight, 0f), least = Mathf.Max(EyeRelief, rim + EyeClear);
+        Tube tube = _device.Tubes[CentreLensA];
+        float lens = tube.LensRadius > 0f ? tube.LensRadius : _device.LensRadius, half = 0.5f * (_device.FieldRect.x > 0f ? _device.FieldRect.x : _device.FieldDegrees);
+        float away = Mathf.Max(lens / Mathf.Tan(half * FieldInGlass * Mathf.Deg2Rad) - _device.FloorDepth, least);
+        return _device.Sealed ? Mathf.Clamp(away, least, Mathf.Max(_device.CupHeight, least)) : away;
+    }
+
     // Where the goggles are put before the eyes, whatever helmet they hang from (the user's, 2026-12-25): flipped down, their mount
-    // as it comes, the middle of the two eyepieces is straight ahead, square to the view, at the distance they are made to be
-    // seen into from. The mount's own settings and the flip then move them from there. Once for each pair and mount.
+    // as it comes, the middle of the two eyepieces is straight ahead, square to the view, at the distance of
+    // EyeDistance. The mount's own settings and the flip then move them from there. Once for each pair and mount.
     private static void Centre()
     {
         _centred = true;
@@ -224,12 +238,29 @@ internal static partial class LiteGoggles
         Matrix4x4 a = size * body * _lensLocal[CentreLensA], b = size * body * _lensLocal[CentreLensB];
         Vector3 middle = (a.GetColumn(3) + b.GetColumn(3)) * 0.5f;
         Vector3 toEye = (((Vector3)a.GetColumn(2)).normalized + ((Vector3)b.GetColumn(2)).normalized).normalized;
-        Vector3 across = Vector3.ProjectOnPlane(b.GetColumn(3) - a.GetColumn(3), toEye).normalized, up = Vector3.Cross(toEye, across);
         Quaternion toView = Quaternion.Inverse(_headPlaced!.InRoot().rotation * HeadToView) * _slotPlaced!.InRoot().rotation;
-        if ((toView * up).y < 0f)
-            up = -up;
-        float scale = size.GetColumn(0).magnitude, rim = _device.CupYields ? 0f : Mathf.Max(_device.RimHeight, 0f);
-        float away = Mathf.Max(EyeRelief, rim + EyeClear) * scale;
+        Vector3 up;
+        if (_device.Monocular)
+        {
+            // One eyepiece: upright by whichever of its own axes hangs nearest to it.
+            up = Vector3.zero;
+            float most = -1f;
+            for (int i = 0; i < 6; i++)
+            {
+                Vector3 own = Vector3.ProjectOnPlane((i < 3 ? 1f : -1f) * ((Vector3)(size * body).GetColumn(i % 3)).normalized, toEye);
+                if (own.sqrMagnitude < 0.5f || (toView * own).y <= most)
+                    continue;
+                most = (toView * own).y;
+                up = own.normalized;
+            }
+        }
+        else
+        {
+            up = Vector3.Cross(toEye, Vector3.ProjectOnPlane(b.GetColumn(3) - a.GetColumn(3), toEye).normalized);
+            if ((toView * up).y < 0f)
+                up = -up;
+        }
+        float scale = size.GetColumn(0).magnitude, away = EyeDistance() * scale;
         Quaternion turn = Quaternion.LookRotation(Vector3.back, Vector3.up) * Quaternion.Inverse(Quaternion.LookRotation(toEye, up));
         _slotFromCamera = Matrix4x4.TRS(Vector3.forward * away - turn * middle, turn, Vector3.one) * size;
         _maskStale = true;
@@ -283,6 +314,8 @@ internal static partial class LiteGoggles
     // From above and behind, from everywhere, its glint, and what its own colour is lifted by: about one in all for a face
     // turned to the eyes, the scene's own light coming in the composite (MaskLight.shader).
     private static readonly Vector4 HousingLight = new(0.9f, 0.6f, 0.03f, 0.008f);
+    // (Of the thermal goggles, whose eyecups let none of the scene's light in: as K-3PS-C has it.)
+    private static readonly Vector4 SealedLight = new(0.35f, 0.5f, 0.004f, 0.012f);
     private readonly record struct HousingLook(Texture Colour, Texture Bump, Vector4 Tint, Vector4 Tile);
 
     private static Material? _housing, _maskLightMaterial;
@@ -301,7 +334,8 @@ internal static partial class LiteGoggles
         RenderTexture housing = Target(_housings, side, 0, RenderTextureFormat.ARGB32, "K-NVGs-Lite mask");
         buffer.SetGlobalVector(HousingUpId, new Vector4(0f, 1f, 0f, 0f));
         buffer.SetGlobalVector(HousingBackId, new Vector4(0f, 0f, -1f, 0f));
-        buffer.SetGlobalVector(HousingLightId, HousingLight);
+        buffer.SetGlobalVector(HousingLightId, _thermalNow
+            ? new Vector4(SealedLight.x * MaskBrightness, SealedLight.y * MaskBrightness, SealedLight.z * MaskBrightness, SealedLight.w) : HousingLight);
         RenderTargetIdentifier drawn = new(HousingDrawnId);
         buffer.GetTemporaryRT(HousingDrawnId, _outWidth, _outHeight, 24, FilterMode.Bilinear, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default, 4);
         buffer.SetRenderTarget(drawn);
