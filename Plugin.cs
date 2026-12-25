@@ -18,7 +18,7 @@ public sealed class Plugin : BasePlugin
 {
     public const string PluginGuid = "justachae.nvgslite";
     public const string PluginName = "K-3PS-C's NVGs Lite";
-    public const string PluginVersion = "0.3.3";
+    public const string PluginVersion = "1.0.0";
     private const string ThirdPersonGuid = "justachae.thirdpersoncamera";
 
     internal new static ManualLogSource? Log;
