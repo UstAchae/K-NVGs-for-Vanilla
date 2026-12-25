@@ -60,6 +60,10 @@ internal static partial class LiteGoggles
 
     private static Transform? _slot;                  // the goggles' slot on the helmet: all that hangs under it is theirs
     private static Placed? _slotPlaced, _headPlaced, _bodyPlaced;
+    // What stays where it is as they flip: the slot, or, with the hinge in the headgear itself and the slot on its arm (the N-15's own
+    // head harness), what that hinge is on; and the slot from there.
+    private static Transform? _base;
+    private static Placed? _slotOnBase;
     private static Matrix4x4 _slotFromCamera = Matrix4x4.identity;
     private static readonly Matrix4x4[] _lensLocal = new Matrix4x4[4], _lensPlaces = new Matrix4x4[4];
     private static readonly Vector4[] _lensFloors = new Vector4[4];   // each lens's centre on the floor in its own frame, w its radius
@@ -77,13 +81,16 @@ internal static partial class LiteGoggles
             if (t.name.StartsWith("mod_nvg", StringComparison.Ordinal))
                 root = t;
         }
-        Transform? shared = root;
+        Transform? hinge = _rotator != null ? _rotator.RotatedTransform : null;
+        _base = hinge != null && hinge.parent != null && !Il2.Same(hinge, root) && root.IsChildOf(hinge) ? hinge.parent : root;
+        Transform? shared = _base;
         while (shared != null && !_head!.IsChildOf(shared))
             shared = shared.parent;
         if (shared == null)
             return false;
         _slot = root;
-        _slotPlaced = new Placed(shared, root);
+        _slotPlaced = new Placed(shared, _base);
+        _slotOnBase = new Placed(_base, root);
         _headPlaced = new Placed(shared, _head!);
         _bodyPlaced = new Placed(root, _body!);
         for (int i = 0; i < 4; i++)
@@ -112,8 +119,8 @@ internal static partial class LiteGoggles
         }
         _known.Clear();
         _parts.Clear();
-        _slot = null;
-        _slotPlaced = _headPlaced = _bodyPlaced = null;
+        _slot = _base = null;
+        _slotPlaced = _headPlaced = _bodyPlaced = _slotOnBase = null;
     }
 
     // The slot's renderers, read twice a second (and as its mount is taken apart).
@@ -215,18 +222,20 @@ internal static partial class LiteGoggles
         _centred = true;
         _centredReversed = _rotatorReversed;
         _centredMount = _mountOf;
-        Matrix4x4 body = Matrix4x4.identity;
+        Matrix4x4 body = Matrix4x4.identity, raised = Matrix4x4.identity;
         void Read()
         {
             Transform? turned = _rotator != null ? _rotator.RotatedTransform : null;
             if (turned == null)
             {
-                body = _bodyPlaced!.InRoot();
+                body = raised = BodyOnBase();
                 return;
             }
             Quaternion now = turned.localRotation;
             turned.localRotation = _rotatorReversed ? _rotator!.OffRotation : _rotator!.OnRotation;
-            body = _bodyPlaced!.InRoot();
+            body = BodyOnBase();
+            turned.localRotation = _rotatorReversed ? _rotator!.OnRotation : _rotator!.OffRotation;
+            raised = BodyOnBase();
             turned.localRotation = now;
         }
         if (_wornMount != null && !_mountBroken && Il2.Same(_mountOf, _body))
@@ -234,32 +243,34 @@ internal static partial class LiteGoggles
         else
             Read();
 
-        // In the slot's own frame, at its real size.
-        Matrix4x4 size = Matrix4x4.Scale(_slot!.lossyScale);
+        // In the base's own frame, at its real size.
+        Matrix4x4 size = Matrix4x4.Scale(_base!.lossyScale);
         Matrix4x4 a = size * body * _lensLocal[CentreLensA], b = size * body * _lensLocal[CentreLensB];
         Vector3 middle = (a.GetColumn(3) + b.GetColumn(3)) * 0.5f;
         Vector3 toEye = (((Vector3)a.GetColumn(2)).normalized + ((Vector3)b.GetColumn(2)).normalized).normalized;
         Quaternion toView = Quaternion.Inverse(_headPlaced!.InRoot().rotation * HeadToView) * _slotPlaced!.InRoot().rotation;
-        Vector3 up;
-        if (_device.Monocular)
-        {
-            // One eyepiece: by which way is up on the head, as it hangs in its shoe, so that its mount's hinge lies level and it flips
-            // straight up. (Stood upright by itself, 0.2.1, hinge and all were 30 degrees over: it went up in an arc, 5 to 10 cm aside.)
-            up = Vector3.ProjectOnPlane(Quaternion.Inverse(toView) * Vector3.up, toEye).normalized;
-        }
-        else
-        {
-            up = Vector3.Cross(toEye, Vector3.ProjectOnPlane(b.GetColumn(3) - a.GetColumn(3), toEye).normalized);
-            if ((toView * up).y < 0f)
-                up = -up;
-        }
+        // By the mount, whatever goggles are on it (the user's word, 2026-12-25): its hinge level and straight across the view, so they
+        // flip straight up. (By the goggles' own make the PVS-14, hung 30 degrees over, took the hinge over with it.) Without a
+        // hinge, by the head.
+        (raised.rotation * Quaternion.Inverse(body.rotation)).ToAngleAxis(out float flip, out Vector3 hinge);
+        bool hinged = flip is > 5f and < 355f;
+        Vector3 acrossHead = Quaternion.Inverse(toView) * Vector3.right;
+        if (!hinged)
+            hinge = acrossHead;
+        else if (Vector3.Dot(hinge, acrossHead) < 0f)
+            hinge = -hinge;
+        float lean = 90f - Vector3.Angle(toEye, hinge);
+        toEye = Vector3.ProjectOnPlane(toEye, hinge).normalized;
+        Vector3 up = Vector3.Cross(toEye, hinge);
+        if ((toView * up).y < 0f)
+            up = -up;
         float scale = size.GetColumn(0).magnitude, away = EyeDistance() * scale;
         Quaternion turn = Quaternion.LookRotation(Vector3.back, Vector3.up) * Quaternion.Inverse(Quaternion.LookRotation(toEye, up));
         _slotCentred = Matrix4x4.TRS(Vector3.forward * away - turn * middle, turn, Vector3.one) * size;
         _across = _device.Monocular ? EyeAcross(body) : 0f;
         SetAcross();
         _maskStale = true;
-        Plugin.Log?.LogInfo($"Goggles: set square before the eyes, {away * 1000f:0.0} mm away; as the helmet has them they would stand {Quaternion.Angle(toView, turn):0.0} degrees off; {(_across != 0f ? $"before the {(_across > 0f ? "right" : "left")} eye, {_across * 1000f:0.0} mm across; " : "")}"
+        Plugin.Log?.LogInfo($"Goggles: set square before the eyes, {away * 1000f:0.0} mm away; as the helmet has them they would stand {Quaternion.Angle(toView, turn):0.0} degrees off; by {(hinged ? $"its hinge, {Vector3.Angle(hinge, acrossHead):0.0} degrees from the head's across" : "the head")}, {(Il2.Same(_base, _slot) ? "" : "in the headgear, ")}its line {lean:0.0} degrees aside; {(_across != 0f ? $"before the {(_across > 0f ? "right" : "left")} eye, {_across * 1000f:0.0} mm across; " : "")}"
             + $"{(_wornMount != null ? "its mount at rest" : "no mount")}{(_rotatorReversed ? ", down at the flip's other end" : "")}.");
     }
 
@@ -291,7 +302,9 @@ internal static partial class LiteGoggles
     }
 
     private static void SetAcross() =>
-        _slotFromCamera = _across == 0f ? _slotCentred : Matrix4x4.Translate(new Vector3(_across * (1f - Mathf.SmoothStep(0f, 1f, _aimed)), 0f, 0f)) * _slotCentred;
+        _slotFromCamera = (_across == 0f ? _slotCentred : Matrix4x4.Translate(new Vector3(_across * (1f - Mathf.SmoothStep(0f, 1f, _aimed)), 0f, 0f)) * _slotCentred) * _slotOnBase!.InRoot();
+
+    private static Matrix4x4 BodyOnBase() => _slotOnBase!.InRoot() * _bodyPlaced!.InRoot();
 
     // Where the goggles are, this frame. All their parts are gone over while something of them moves; the lenses always, the
     // rest now and then. Flipped up too (the user's, 2026-12-25): the mask goes on as they stand there. No, when the camera is
