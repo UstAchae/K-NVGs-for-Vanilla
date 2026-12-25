@@ -148,7 +148,7 @@ internal static partial class LiteGoggles
         filterOn = filter is { On: true };
         // The picture comes on once the goggles are down and the game's own switching is through, as in the vanilla view.
         bool powered = switchedOn && _split >= 0.999f && filterOn && (_alreadyOn || !filter!.InProcessSwitching);
-        float power = Power(powered);
+        float power = present ? Power(powered) : 0f;
         bool was = Active;
         Active = _ready && (powered || power > 0.01f && filterOn);
         if (was && !Active)
@@ -305,7 +305,7 @@ internal static partial class LiteGoggles
     }
 
     // Goggles already on as a raid begins: the game's night vision may not have heard of it. Told again, then switched here.
-    private const float StepSeconds = 0.25f;
+    private const float StepSeconds = 1f;   // (longer than the goggles take to flip)
     private const int ToldFirst = 2, MostTries = 20;
     private static float _apartSince = -1f;
     private static int _tries;

@@ -156,7 +156,9 @@ void eyeAt (float2 uv, out float4 eye, out float4 light, out float cover, out fl
  float4 leftEye, rightEye; float4 leftLight, rightLight; float leftCover, rightCover, leftDark, rightDark;
  eyeSide(uv, false, leftEye, leftLight, leftCover, leftDark);
  eyeSide(uv, true, rightEye, rightLight, rightCover, rightDark);
- eye = lerp(leftEye, rightEye, toRight);
+ // (The mask not eased from one to the other: what stands before one eye alone lay half seen over the other's view, a dark band down
+ // the middle of the frame. It changes over on the line, as K-3PS-C's goggles do.)
+ eye = uv.x < _Split ? leftEye : rightEye;
  // Where the lenses' pictures meet, neither gives way to dark: a lens the other eye has nothing of counts for nothing, each shows by
  // how much light it has, and at the line's middle the brighter sets how bright it is. So no place shows where the two lenses cross.
  float a = leftLight.w * (1 - toRight), b = rightLight.w * toRight;

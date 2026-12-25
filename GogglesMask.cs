@@ -16,6 +16,10 @@ internal static partial class LiteGoggles
     private static readonly Quaternion HeadToView = Quaternion.AngleAxis(-90f, Vector3.right) * Quaternion.AngleAxis(-20f, Vector3.up) * Quaternion.AngleAxis(90f, Vector3.forward);
     private static readonly Vector3 EyesFromHead = new(0f, 0.05f, 0.115f);   // in the view's frame (m)
 
+    // K-3PS-C lifts the head model, and the helmet with it, by this much about the head bone once its camera is placed (its F12's
+    // head pitch as it comes). Left out in 0.1.0: the goggles stood 54 mm too low before the eyes, past what their mount makes up for.
+    private static readonly Quaternion HeadLift = Quaternion.AngleAxis(-17f, Vector3.right);
+
     internal static float MaskBrightness = 1f;
 
     private const int PartSearchFrames = 30, StillFrames = 10;
@@ -199,7 +203,7 @@ internal static partial class LiteGoggles
         if (Time.frameCount - _partsFrame >= PartSearchFrames || _parts.Exists(p => p.Renderer == null))
             FindParts();
         Matrix4x4 head = _headPlaced!.InRoot(), slot = _slotPlaced!.InRoot();
-        Quaternion toView = Quaternion.Inverse(head.rotation * HeadToView);
+        Quaternion toView = HeadLift * Quaternion.Inverse(head.rotation * HeadToView);
         Vector3 fromHead = slot.GetColumn(3) - head.GetColumn(3);
         _slotFromCamera = Matrix4x4.TRS(toView * fromHead - EyesFromHead, toView * slot.rotation, _slot.lossyScale);
         Matrix4x4 body = _slotFromCamera * _bodyPlaced!.InRoot();
