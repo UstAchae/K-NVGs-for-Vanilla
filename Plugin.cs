@@ -18,7 +18,7 @@ public sealed class Plugin : BasePlugin
 {
     public const string PluginGuid = "justachae.nvgslite";
     public const string PluginName = "K-3PS-C's NVGs Lite";
-    public const string PluginVersion = "0.3.2";
+    public const string PluginVersion = "0.3.3";
     private const string ThirdPersonGuid = "justachae.thirdpersoncamera";
 
     internal new static ManualLogSource? Log;
@@ -66,6 +66,7 @@ public sealed class Plugin : BasePlugin
         ConfigEntry<string> polarity = Config.Bind(heat, "T-7 画面", "白热", new ConfigDescription("白热是越热越亮，黑热是越热越暗。也可以用下面的快捷键切换。", new AcceptableValueList<string>("白热", "黑热"), new ConfigurationManagerAttributes
         {
             Order = 100, DispName = Lang.T("T-7 画面"), Category = Lang.T(heat), Description = Lang.T("白热是越热越亮，黑热是越热越暗。也可以用下面的快捷键切换。"),
+            CustomDrawer = Lang.ChoiceDrawer(new object[] { "白热", "黑热" }),
         }));
         polarity.SettingChanged += (_, _) => Turned(polarity.Value);
         Turned(polarity.Value);
