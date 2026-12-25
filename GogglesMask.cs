@@ -194,10 +194,11 @@ internal static partial class LiteGoggles
     }
 
     // Where the goggles are, this frame. All their parts are gone over while something of them moves; the lenses always, the
-    // rest now and then. No, when the camera is not at the player's eyes.
+    // rest now and then. Flipped up too (the user's, 2026-12-25): the mask goes on as they stand there. No, when the camera is
+    // not at the player's eyes.
     private static bool PlaceGoggles(Camera camera)
     {
-        if (_body == null || _slot == null || _head == null || !BinocularOn && !Active || !ImageReady
+        if (_body == null || _slot == null || _head == null || !ImageReady
             || (camera.transform.position - _head.position).sqrMagnitude > 1f)
             return false;
         if (Time.frameCount - _partsFrame >= PartSearchFrames || _parts.Exists(p => p.Renderer == null))
