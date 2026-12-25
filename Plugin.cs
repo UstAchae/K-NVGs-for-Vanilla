@@ -18,7 +18,7 @@ public sealed class Plugin : BasePlugin
 {
     public const string PluginGuid = "justachae.nvgslite";
     public const string PluginName = "K-3PS-C's NVGs Lite";
-    public const string PluginVersion = "0.2.3";
+    public const string PluginVersion = "0.3.0";
     private const string ThirdPersonGuid = "justachae.thirdpersoncamera";
 
     internal new static ManualLogSource? Log;
@@ -53,6 +53,7 @@ public sealed class Plugin : BasePlugin
         Follow(look, 0, "总开关", true, "关掉后夜视仪完全按游戏原样显示。", v => LiteGoggles.Enabled = v);
         Follow(look, 1, "遮罩亮度", 1f, "夜视仪外壳的亮度。它本来就会跟着周围环境变亮变暗，这里是在那之上再乘的倍数。", v => LiteGoggles.MaskBrightness = v, new AcceptableValueRange<float>(0f, 3f));
         Follow(look, 2, "目镜光晕", false, "目镜的光散到镜片边缘和眼罩上的一圈柔光。", v => LiteGoggles.EyepieceGlow = v);
+        Follow(look, 3, "近处虚化", true, "夜视仪对焦在远处，近处的手、枪和机瞄是虚的，越近越虚，几米外是清楚的。倍镜里的画面不会虚。关掉后近处也是清楚的。只影响夜视仪，不影响 T-7。", v => LiteGoggles.NearBlurOn = v);
         const string only = "只在夜视仪开着、并且没有瞄准时有效。每个支架各自记住自己调好的位置。";
         void Key(int order, string key, KeyCode main, KeyCode with, Action<KeyboardShortcut> set) => Follow(mount, order, key, new KeyboardShortcut(main, with), only, set);
         Key(0, "挂架升高", KeyCode.Equals, KeyCode.LeftAlt, v => LiteGoggles.RaiseMount = v);
@@ -90,6 +91,8 @@ internal static partial class Lang
         ["夜视仪外壳的亮度。它本来就会跟着周围环境变亮变暗，这里是在那之上再乘的倍数。"] = "How bright the goggles' housing is. It already follows the light around you; this multiplies it.",
         ["目镜光晕"] = "Eyepiece glow",
         ["目镜的光散到镜片边缘和眼罩上的一圈柔光。"] = "A soft glow of the eyepieces' light on the lens edges and the eyecups.",
+        ["近处虚化"] = "Near blur",
+        ["夜视仪对焦在远处，近处的手、枪和机瞄是虚的，越近越虚，几米外是清楚的。倍镜里的画面不会虚。关掉后近处也是清楚的。只影响夜视仪，不影响 T-7。"] = "The goggles are focused far away: your hands, gun and iron sights are blurred, the nearer the more, and from a few metres on it is sharp. The picture in a magnified sight stays sharp. Off: what is near is sharp too. For the night vision goggles only, not the T-7.",
         ["只在夜视仪开着、并且没有瞄准时有效。每个支架各自记住自己调好的位置。"] = "Works only while the goggles are on and you are not aiming. Each mount remembers its own position.",
         ["挂架升高"] = "Raise mount",
         ["挂架降低"] = "Lower mount",

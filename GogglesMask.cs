@@ -106,6 +106,7 @@ internal static partial class LiteGoggles
         _maskStale = true;
         _centred = false;
         _movedAt = Time.time;
+        MeasureObjective();
         FindParts();
         return true;
     }

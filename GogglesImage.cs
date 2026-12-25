@@ -71,6 +71,7 @@ internal static partial class LiteGoggles
         _irLight = Of("KNvgsLite/IrLight");
         _laser = Of("KNvgsLite/Laser");
         _thermalScreen = Of("KNvgsLite/ThermalScreen");
+        _defocus = Of("KNvgsLite/Defocus");   // (without it, no near blur)
         Material? binocular = Of("KNvgsLite/Binocular");
         if (binocular == null || _tube == null || _irLight == null || _laser == null || _thermalScreen == null || _glow == null || _meshRead == null || _housing == null || _lensMapMaterial == null || _maskLightMaterial == null)
         {
@@ -97,6 +98,7 @@ internal static partial class LiteGoggles
             Drop(ref _housings[side]);
             _lensTargets[side] = null;
         }
+        ReleaseNear();
         Drop(ref _maskLight);
         _housingLooks.Clear();
     }
@@ -177,16 +179,31 @@ internal static partial class LiteGoggles
         else
             MeasureLight(buffer, frame);
         Material? filter = Active && !_device.Thermal ? Filter()?._nightVisionEffect?._material : null;
+        int pictureId = PictureId;
         bool shown = filter != null, glow = EyepieceGlow && shown;
         if (shown)
         {
             filter!.EnableKeyword(GameNightVision.NightVisionNoiseKeyword);
             buffer.GetTemporaryRT(PictureId, size, FilterMode.Bilinear);
-            RenderTargetIdentifier reaching = frame;
+            // The light that reaches the tube first, then the objective's blur, then the tube.
+            bool dimmed = SightDimmed(buffer, frame, size, camera, out RenderTargetIdentifier reaching);
             bool beams = WithBeams(buffer, ref reaching, size, camera);   // the infrared lasers and lights
-            buffer.Blit(reaching, picture, filter);
+            bool blurred = NearBlurred(buffer, reaching, size, camera, out RenderTargetIdentifier seen, out Pic cover);
+            buffer.Blit(seen, picture, filter);
+            if (blurred)
+            {
+                RenderTargetIdentifier eased = new(EasedId);
+                buffer.GetTemporaryRT(EasedId, size, FilterMode.Bilinear);
+                Draw(picture, size.width, size.height, eased, GrainPass);
+                buffer.ReleaseTemporaryRT(PictureId);
+                picture = eased;
+                pictureId = EasedId;
+                NearDone(buffer, cover);
+            }
             if (beams)
                 buffer.ReleaseTemporaryRT(WithBeamsId);
+            if (dimmed)
+                buffer.ReleaseTemporaryRT(DimmedId);
             buffer.SetGlobalTexture(NightVisionId, picture);
         }
         else if (_thermalNow)
@@ -201,7 +218,7 @@ internal static partial class LiteGoggles
         if (glow)
             buffer.ReleaseTemporaryRT(LightAId);
         if (shown || _thermalNow)
-            buffer.ReleaseTemporaryRT(PictureId);
+            buffer.ReleaseTemporaryRT(pictureId);
         buffer.ReleaseTemporaryRT(FrameId);
         buffer.EndSample("K-NVGs-Lite");
         Il2.Once($"Goggles: laid into the frame at {point}, {size.graphicsFormat}.");
