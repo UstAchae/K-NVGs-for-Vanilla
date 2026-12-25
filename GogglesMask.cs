@@ -243,17 +243,9 @@ internal static partial class LiteGoggles
         Vector3 up;
         if (_device.Monocular)
         {
-            // One eyepiece: upright by whichever of its own axes hangs nearest to it.
-            up = Vector3.zero;
-            float most = -1f;
-            for (int i = 0; i < 6; i++)
-            {
-                Vector3 own = Vector3.ProjectOnPlane((i < 3 ? 1f : -1f) * ((Vector3)(size * body).GetColumn(i % 3)).normalized, toEye);
-                if (own.sqrMagnitude < 0.5f || (toView * own).y <= most)
-                    continue;
-                most = (toView * own).y;
-                up = own.normalized;
-            }
+            // One eyepiece: by which way is up on the head, as it hangs in its shoe, so that its mount's hinge lies level and it flips
+            // straight up. (Stood upright by itself, 0.2.1, hinge and all were 30 degrees over: it went up in an arc, 5 to 10 cm aside.)
+            up = Vector3.ProjectOnPlane(Quaternion.Inverse(toView) * Vector3.up, toEye).normalized;
         }
         else
         {
