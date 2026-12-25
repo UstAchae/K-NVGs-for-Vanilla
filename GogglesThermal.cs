@@ -305,15 +305,18 @@ internal static partial class LiteGoggles
     }
 
     // The goggles' picture as their screen shows it, in PictureId.
-    private static void ComposeHeat(CommandBuffer buffer, RenderTargetIdentifier frame, RenderTextureDescriptor size)
+    private static void ComposeHeat(CommandBuffer buffer, RenderTargetIdentifier frame, RenderTextureDescriptor size, Camera camera)
     {
         bool taken = _heatTaken == Time.frameCount && _heatFrame != null;
         if (!taken)
             Il2.Once("Goggles: a frame's heat was not taken before the game's image effects; the finished frame is shown for it.");
         RenderTargetIdentifier heat = taken ? new RenderTargetIdentifier(_heatFrame) : frame, picture = new RenderTargetIdentifier(PictureId);
         SetScreen(_thermalScreen!);
+        bool blurred = NearBlurred(buffer, heat, size, camera, out RenderTargetIdentifier seen, out Pic cover);
         buffer.GetTemporaryRT(PictureId, size.width, size.height, 0, FilterMode.Bilinear, RenderTextureFormat.ARGBHalf);
-        buffer.Blit(heat, picture, _thermalScreen, ScreenShowPass);
+        buffer.Blit(seen, picture, _thermalScreen, ScreenShowPass);
+        if (blurred)
+            NearDone(buffer, cover);
         buffer.SetGlobalTexture(NightVisionId, picture);
     }
 

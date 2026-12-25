@@ -12,7 +12,7 @@ namespace KNvgsLite;
 // from pass to pass is given as globals. (From K-3PS-C 3.0.0's EyepieceDefocus.cs; the game's own blur is left out, KeepSharp.)
 internal static partial class LiteGoggles
 {
-    internal static bool NearBlurOn = true;
+    internal static bool NearBlurOn, ThermalNearOn;
 
     private const float DefocusAperture = 0.0225f;      // the objective's, 27 mm at f/1.2
     private const float DefocusMostDegrees = 3f;
@@ -156,7 +156,7 @@ internal static partial class LiteGoggles
     {
         cover = default;
         blurred = frame;
-        if (!NearBlurOn || _defocus == null || _glassMaps[0] == null || _glassMaps[1] == null)
+        if (!(_thermalNow ? ThermalNearOn : NearBlurOn) || _defocus == null || _glassMaps[0] == null || _glassMaps[1] == null)
             return false;
         if (!_picsMade)
         {
@@ -175,8 +175,9 @@ internal static partial class LiteGoggles
         Array.Clear(PicTaken, 0, PicMost);
         Matrix4x4 steady = camera.nonJitteredProjectionMatrix;
         int depthWidth = camera.pixelWidth, depthHeight = camera.pixelHeight;
-        _defocus.SetTexture(GlassAId, _glassMaps[0]);
-        _defocus.SetTexture(GlassBId, _glassMaps[1]);
+        // (A thermal screen shows the whole frame, which is not laid out as the glasses are.)
+        _defocus.SetTexture(GlassAId, _thermalNow ? Texture2D.whiteTexture : _glassMaps[0]);
+        _defocus.SetTexture(GlassBId, _thermalNow ? Texture2D.whiteTexture : _glassMaps[1]);
         bool scope = ScopeMask(buffer, camera, steady, size);
         LayNear(frame, size, camera, steady, depthWidth, depthHeight, scope, out cover);
         blurred = new RenderTargetIdentifier(BlurredId);

@@ -207,7 +207,7 @@ internal static partial class LiteGoggles
             buffer.SetGlobalTexture(NightVisionId, picture);
         }
         else if (_thermalNow)
-            ComposeHeat(buffer, frame, size);
+            ComposeHeat(buffer, frame, size, camera);
         else
             buffer.SetGlobalTexture(NightVisionId, new RenderTargetIdentifier(Texture2D.blackTexture));
         if (glow)
