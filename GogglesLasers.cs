@@ -132,7 +132,10 @@ internal static partial class LiteGoggles
         return _laserLooks[material.Pointer] = look;
     }
 
-    // The game's textures and its own beam's width, from the first laser met.
+    // The game's textures and its own beam's width, from the first laser met. The width is not there yet for a laser met as the game
+    // starts: asked again until it is, and the game's usual one drawn meanwhile. (Up to 0.3.0 the 0 read then was kept, and no beam
+    // was seen, only its point, until the goggles were switched off and on: the user, 2026-12-25.)
+    private const float UsualBeamSize = 0.002f;
     private static bool Dress(LaserBeam laser, BeamInfo info)
     {
         if (_laserDressed)
@@ -143,7 +146,13 @@ internal static partial class LiteGoggles
             return false;
         _laser!.SetTexture(LaserTexId, across);
         _laser.SetTexture(LaserSmokeId, smoke);
-        _beamSize = laser._laserBeamEffect?.Profile?.BeamSize ?? 0f;
+        float size = laser._laserBeamEffect?.Profile?.BeamSize ?? 0f;
+        _beamSize = size > 0f ? size : UsualBeamSize;
+        if (size <= 0f)
+        {
+            Il2.Once("Goggles: the game has not given the lasers' width yet: its usual one until it does.");
+            return true;
+        }
         _laserDressed = true;
         Plugin.Log?.LogInfo($"Goggles: the lasers drawn as the game does: a beam {_beamSize * 2000f:0.0} mm wide (this one's own {info.BeamSize * 2000f:0.0}), {across.name}, {smoke.name}.");
         return true;
