@@ -77,7 +77,8 @@ internal static partial class LiteGoggles
     {
         Read();
         Player? player = _player;
-        bool on = Enabled && !_broken && player != null && player.IsYourPlayer && player.PointOfView == EPointOfView.FirstPerson;
+        bool range = player != null && InRange(player);
+        bool on = Enabled && !_broken && range && player!.IsYourPlayer && player.PointOfView == EPointOfView.FirstPerson;
         if (!on)
         {
             if (!_held)
@@ -85,6 +86,8 @@ internal static partial class LiteGoggles
             _held = false;
             _goingUntil = _holdFilterUntil = -1f;
             Release();
+            if (!range && player != null)
+                SwitchOffPastRange(player);
             return;
         }
         _held = true;
@@ -106,7 +109,7 @@ internal static partial class LiteGoggles
         bool filterOn = filter is { On: true };
         if (_body is null && item == null && !filterOn)
             return;
-        bool gone = _body == null || !_body.gameObject.activeInHierarchy || !Il2.Same(_body.root, player.transform.root) || item != null && _worn != null && !Il2.Same(_worn._nightVision, item);
+        bool gone = _body == null || !_body.gameObject.activeInHierarchy || !Il2.Same(_body.root, player.transform.root) || item != null && item.Pointer != _attachedFor;
         if (gone && _body is not null)
         {
             Release();
@@ -130,7 +133,10 @@ internal static partial class LiteGoggles
             {
                 _searchedFrame = Time.frameCount;
                 if (FindDevice(player, item, out Device kind, out NightVisionDevice? worn, out bool unknown) is { } found)
+{
                     Attach(found, kind, worn!, player);
+                    _attachedFor = item.Pointer;
+                }
                 if (unknown)
                 {
                     _unknown = item.Pointer;
@@ -161,6 +167,33 @@ internal static partial class LiteGoggles
     }
 
     private static IntPtr _soughtFor;
+    private static IntPtr _attachedFor;   // the item heard of as they were found (told by this and not by the model's own: that may be another copy, and they were then found anew each frame)
+
+    // In the hideout the goggles are worn in its shooting range only; elsewhere in it the gear is put away again and the game keeps
+    // a night vision of its own, without any goggles.
+    private static HideoutPlayer? _hideout;
+    private static IntPtr _askedOf;
+
+    private static bool InRange(Player player)
+    {
+        if (player.Pointer != _askedOf)
+        {
+            _askedOf = player.Pointer;
+            _hideout = player.TryCast<HideoutPlayer>();
+        }
+        return _hideout is null || _hideout._isInShootingRange;
+    }
+
+    // Left with the goggles on: the game's own, that goes on without them, is switched off with them.
+    private static void SwitchOffPastRange(Player player)
+    {
+        if (_hideout is not null && player.NightVisionObserver?.Component?.Togglable is { On: true })
+        {
+            _hideout.ToggleNightVision();
+            Il2.Once("Goggles: the shooting range left with them on; the hideout's own night vision switched off.");
+        }
+    }
+
     private static readonly EquipmentSlot[] FaceSlots = { EquipmentSlot.Headwear, EquipmentSlot.FaceCover, EquipmentSlot.Eyewear };
 
     private static Transform? FindDevice(Player player, NightVisionComponent item, out Device kind, out NightVisionDevice? worn, out bool unknownModel)

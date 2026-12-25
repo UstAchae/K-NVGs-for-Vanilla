@@ -64,7 +64,6 @@ internal static partial class LiteGoggles
     {
         Matrix4x4 steady = camera.nonJitteredProjectionMatrix;
         float scale = Scale;
-        FitMount(scale);
         bool sameView = Near(steady, _drawnProjection) && _split == _drawnSplit && Active == _drawnActive && _outWidth == _drawnWidth && _outHeight == _drawnHeight
             && Array.TrueForAll(_housings, t => t != null && t.IsCreated()) && Array.TrueForAll(_lensMaps, t => t != null && t.IsCreated()) && Array.TrueForAll(_glassMaps, t => t != null && t.IsCreated());
         _laidFrames++;
@@ -186,41 +185,6 @@ internal static partial class LiteGoggles
         Vector3 across = (Vector3.right - axis * axis.x).normalized;
         float aside = Mathf.Clamp(Vector3.Dot(-point, across), -PupilAcross * scale, PupilAcross * scale);
         return point + axis * Mathf.Clamp(away, 0f, EyeRelief * scale) + across * aside + (Vector3.up - axis * axis.y).normalized * (_pupilLift * scale);
-    }
-
-    // A mount never set, worn for the first time: brought to the eye (MountRig.Fit), on their way down already.
-    private static void FitMount(float scale)
-    {
-        if (_mountBroken || _wornMount == null || !_wornMount.Fitting || !Active && !BinocularOn || _player?.ProceduralWeaponAnimation is { IsAiming: true })
-            return;
-        Vector3 axis = Forward(CentreLensA), eye = -Place(CentreLensA);
-        bool down = _split >= 0.999f;
-        if (!down)
-        {
-            if (!TurnLeft(out Quaternion turn, out Vector3 hinge))
-                return;
-            axis = turn * axis;
-            eye = -(hinge + turn * (-eye - hinge));
-        }
-        float away = Vector3.Dot(eye, axis);
-        float rim = _device.CupYields ? 0f : Mathf.Max(_device.RimHeight, 0f);
-        _wornMount.Fit(Vector3.Dot(eye, (Vector3.up - axis * axis.y).normalized) / scale, Mathf.Asin(Mathf.Clamp(axis.y, -1f, 1f)) * Mathf.Rad2Deg,
-            away / scale, Mathf.Max(EyeRelief, rim + EyeClear), down, quick: !Active);
-    }
-
-    // The turn the game has still to give the goggles until they are down, and about where, in the view's frame.
-    private static bool TurnLeft(out Quaternion turn, out Vector3 hinge)
-    {
-        turn = Quaternion.identity;
-        hinge = default;
-        if (_rotator == null || !_flipSeenMoving || _rotator.RotatedTransform is not { } turned || turned == null || turned.parent is not { } frame || frame == null)
-            return false;
-        Quaternion off = _rotator.OffRotation, on = _rotator.OnRotation;
-        Quaternion now = Quaternion.Slerp(off, on, _rotatorReversed ? 1f - _split : _split);
-        Quaternion world = _slotFromCamera.rotation * Quaternion.Inverse(_slot!.rotation) * frame.rotation;
-        turn = world * ((_rotatorReversed ? off : on) * Quaternion.Inverse(now)) * Quaternion.Inverse(world);
-        hinge = _slotFromCamera.MultiplyPoint3x4(_slot.InverseTransformPoint(turned.position));
-        return true;
     }
 
     private static void DrawLensMap(int side, RenderTexture target, RenderTexture glass, Vector3 shift, Matrix4x4 projection, float scale)

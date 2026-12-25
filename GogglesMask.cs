@@ -12,13 +12,8 @@ namespace KNvgsLite;
 // something of it has changed, and kept.
 internal static partial class LiteGoggles
 {
-    // K-3PS-C's camera from the head bone: its settings as they come.
+    // The head's frame to the view's, as K-3PS-C's camera has it: only to tell which way up the goggles hang.
     private static readonly Quaternion HeadToView = Quaternion.AngleAxis(-90f, Vector3.right) * Quaternion.AngleAxis(-20f, Vector3.up) * Quaternion.AngleAxis(90f, Vector3.forward);
-    private static readonly Vector3 EyesFromHead = new(0f, 0.05f, 0.115f);   // in the view's frame (m)
-
-    // K-3PS-C lifts the head model, and the helmet with it, by this much about the head bone once its camera is placed (its F12's
-    // head pitch as it comes). Left out in 0.1.0: the goggles stood 54 mm too low before the eyes, past what their mount makes up for.
-    private static readonly Quaternion HeadLift = Quaternion.AngleAxis(-17f, Vector3.right);
 
     internal static float MaskBrightness = 1f;
 
@@ -101,6 +96,7 @@ internal static partial class LiteGoggles
             _lensFloors[i] = new Vector4(local.x, local.y, local.z, tube.LensRadius > 0f ? tube.LensRadius : _device.LensRadius);
         }
         _maskStale = true;
+        _centred = false;
         _movedAt = Time.time;
         FindParts();
         return true;
@@ -193,6 +189,54 @@ internal static partial class LiteGoggles
         return true;
     }
 
+    private static bool _centred, _centredReversed;
+    private static Transform? _centredMount;
+
+    // Where the goggles are put before the eyes, whatever helmet they hang from (the user's, 2026-12-25): flipped down, their mount
+    // as it comes, the middle of the two eyepieces is straight ahead, square to the view, at the distance they are made to be
+    // seen into from. The mount's own settings and the flip then move them from there. Once for each pair and mount.
+    private static void Centre()
+    {
+        _centred = true;
+        _centredReversed = _rotatorReversed;
+        _centredMount = _mountOf;
+        Matrix4x4 body = Matrix4x4.identity;
+        void Read()
+        {
+            Transform? turned = _rotator != null ? _rotator.RotatedTransform : null;
+            if (turned == null)
+            {
+                body = _bodyPlaced!.InRoot();
+                return;
+            }
+            Quaternion now = turned.localRotation;
+            turned.localRotation = _rotatorReversed ? _rotator!.OffRotation : _rotator!.OnRotation;
+            body = _bodyPlaced!.InRoot();
+            turned.localRotation = now;
+        }
+        if (_wornMount != null && !_mountBroken && Il2.Same(_mountOf, _body))
+            _wornMount.AtRest(Read);
+        else
+            Read();
+
+        // In the slot's own frame, at its real size.
+        Matrix4x4 size = Matrix4x4.Scale(_slot!.lossyScale);
+        Matrix4x4 a = size * body * _lensLocal[CentreLensA], b = size * body * _lensLocal[CentreLensB];
+        Vector3 middle = (a.GetColumn(3) + b.GetColumn(3)) * 0.5f;
+        Vector3 toEye = (((Vector3)a.GetColumn(2)).normalized + ((Vector3)b.GetColumn(2)).normalized).normalized;
+        Vector3 across = Vector3.ProjectOnPlane(b.GetColumn(3) - a.GetColumn(3), toEye).normalized, up = Vector3.Cross(toEye, across);
+        Quaternion toView = Quaternion.Inverse(_headPlaced!.InRoot().rotation * HeadToView) * _slotPlaced!.InRoot().rotation;
+        if ((toView * up).y < 0f)
+            up = -up;
+        float scale = size.GetColumn(0).magnitude, rim = _device.CupYields ? 0f : Mathf.Max(_device.RimHeight, 0f);
+        float away = Mathf.Max(EyeRelief, rim + EyeClear) * scale;
+        Quaternion turn = Quaternion.LookRotation(Vector3.back, Vector3.up) * Quaternion.Inverse(Quaternion.LookRotation(toEye, up));
+        _slotFromCamera = Matrix4x4.TRS(Vector3.forward * away - turn * middle, turn, Vector3.one) * size;
+        _maskStale = true;
+        Plugin.Log?.LogInfo($"Goggles: set square before the eyes, {away * 1000f:0.0} mm away; as the helmet has them they would stand {Quaternion.Angle(toView, turn):0.0} degrees off; "
+            + $"{(_wornMount != null ? "its mount at rest" : "no mount")}{(_rotatorReversed ? ", down at the flip's other end" : "")}.");
+    }
+
     // Where the goggles are, this frame. All their parts are gone over while something of them moves; the lenses always, the
     // rest now and then. Flipped up too (the user's, 2026-12-25): the mask goes on as they stand there. No, when the camera is
     // not at the player's eyes.
@@ -203,10 +247,8 @@ internal static partial class LiteGoggles
             return false;
         if (Time.frameCount - _partsFrame >= PartSearchFrames || _parts.Exists(p => p.Renderer == null))
             FindParts();
-        Matrix4x4 head = _headPlaced!.InRoot(), slot = _slotPlaced!.InRoot();
-        Quaternion toView = HeadLift * Quaternion.Inverse(head.rotation * HeadToView);
-        Vector3 fromHead = slot.GetColumn(3) - head.GetColumn(3);
-        _slotFromCamera = Matrix4x4.TRS(toView * fromHead - EyesFromHead, toView * slot.rotation, _slot.lossyScale);
+        if (!_centred || _centredReversed != _rotatorReversed || !Il2.Same(_centredMount, _mountOf))
+            Centre();
         Matrix4x4 body = _slotFromCamera * _bodyPlaced!.InRoot();
         bool moved = false;
         for (int i = 0; i < 4; i++)
@@ -234,8 +276,7 @@ internal static partial class LiteGoggles
     }
 
     // Something of the mount is being moved, or may be (its lever swings before the goggles go).
-    private static bool MountBusy => _wornMount != null && (_wornMount.Fitting
-        || Active && (Held(RaiseMount) || Held(LowerMount) || Held(TiltUp) || Held(TiltDown) || Held(SlideForward) || Held(SlideBack)));
+    private static bool MountBusy => _wornMount != null && Active && (Held(RaiseMount) || Held(LowerMount) || Held(TiltUp) || Held(TiltDown) || Held(SlideForward) || Held(SlideBack));
 
     // ---- The housing in its own light. ----
 
