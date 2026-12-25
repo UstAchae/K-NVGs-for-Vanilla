@@ -1,0 +1,340 @@
+using System;
+using System.Collections.Generic;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace KNvgsLite;
+
+// Where the goggles stand from the eyes, and the mask of them. All of it in the view's own frame (x right, y up, z ahead, the
+// camera at its middle): the head and what it wears are taken as K-3PS-C's camera has them, fixed to its head bone, so nothing
+// of the body's movement comes into it. The mask is each eye's view of the real model in a light of its own, drawn when
+// something of it has changed, and kept.
+internal static partial class LiteGoggles
+{
+    // K-3PS-C's camera from the head bone: its settings as they come.
+    private static readonly Quaternion HeadToView = Quaternion.AngleAxis(-90f, Vector3.right) * Quaternion.AngleAxis(-20f, Vector3.up) * Quaternion.AngleAxis(90f, Vector3.forward);
+    private static readonly Vector3 EyesFromHead = new(0f, 0.05f, 0.115f);   // in the view's frame (m)
+
+    internal static float MaskBrightness = 1f;
+
+    private const int PartSearchFrames = 30, StillFrames = 10;
+    private const float MovingSeconds = 1f;         // read every frame for so long after something of them moved
+
+    // A place on the goggles, from `root` down, by the bones' own small numbers.
+    private sealed class Placed
+    {
+        private readonly Transform[] _down;
+
+        internal Placed(Transform root, Transform to)
+        {
+            List<Transform> path = new();
+            for (Transform? at = to; at != null && !Il2.Same(at, root); at = at.parent)
+                path.Insert(0, at);
+            _down = path.ToArray();
+        }
+
+        internal Matrix4x4 InRoot()
+        {
+            Matrix4x4 m = Matrix4x4.identity;
+            foreach (Transform t in _down)
+                m *= Matrix4x4.TRS(t.localPosition, t.localRotation, t.localScale);
+            return m;
+        }
+    }
+
+    private sealed class Part
+    {
+        internal Renderer Renderer = null!;
+        internal GameObject Object = null!;
+        internal Placed Place = null!;
+        internal SkinnedMeshRenderer? Skin;
+        internal Mesh? Mesh, Baked;
+        internal int Subs;
+        internal Material[] Materials = Array.Empty<Material>();
+        internal bool[] Solid = Array.Empty<bool>();
+        internal bool Drawn, Shown;
+        internal Matrix4x4 FromCamera, At;   // its place; the same as the mask was last drawn
+        internal bool WasShown;
+    }
+
+    private static Transform? _slot;                  // the goggles' slot on the helmet: all that hangs under it is theirs
+    private static Placed? _slotPlaced, _headPlaced, _bodyPlaced;
+    private static Matrix4x4 _slotFromCamera = Matrix4x4.identity;
+    private static readonly Matrix4x4[] _lensLocal = new Matrix4x4[4], _lensPlaces = new Matrix4x4[4];
+    private static readonly Vector4[] _lensFloors = new Vector4[4];   // each lens's centre on the floor in its own frame, w its radius
+    private static readonly Dictionary<IntPtr, Part> _known = new();
+    private static readonly List<Part> _parts = new();
+    private static int _partsFrame, _placedFrame = -1000;
+    private static float _movedAt = -100f;
+    private static bool _maskStale = true;
+
+    private static bool BindPlaces()
+    {
+        Transform root = _worn!.transform;
+        for (Transform? t = root.parent; t != null && t.parent != null; t = t.parent)
+        {
+            if (t.name.StartsWith("mod_nvg", StringComparison.Ordinal))
+                root = t;
+        }
+        Transform? shared = root;
+        while (shared != null && !_head!.IsChildOf(shared))
+            shared = shared.parent;
+        if (shared == null)
+            return false;
+        _slot = root;
+        _slotPlaced = new Placed(shared, root);
+        _headPlaced = new Placed(shared, _head!);
+        _bodyPlaced = new Placed(root, _body!);
+        for (int i = 0; i < 4; i++)
+        {
+            Tube tube = _device.Tubes[i];
+            Vector3 normal = tube.Normal.normalized;
+            Quaternion turn = Quaternion.LookRotation(normal, Vector3.forward);
+            _lensLocal[i] = Matrix4x4.TRS(tube.Centre, turn, Vector3.one);
+            Vector3 floor = tube.LensRadius > 0f ? tube.Lens : tube.Centre - normal * _device.FloorDepth;
+            Vector3 local = Quaternion.Inverse(turn) * (floor - tube.Centre);
+            _lensFloors[i] = new Vector4(local.x, local.y, local.z, tube.LensRadius > 0f ? tube.LensRadius : _device.LensRadius);
+        }
+        _maskStale = true;
+        _movedAt = Time.time;
+        FindParts();
+        return true;
+    }
+
+    private static void ReleasePlaces()
+    {
+        foreach (Part part in _known.Values)
+        {
+            if (part.Baked != null)
+                UnityEngine.Object.Destroy(part.Baked);
+        }
+        _known.Clear();
+        _parts.Clear();
+        _slot = null;
+        _slotPlaced = _headPlaced = _bodyPlaced = null;
+    }
+
+    // The slot's renderers, read twice a second (and as its mount is taken apart).
+    private static void FindParts()
+    {
+        _partsFrame = Time.frameCount;
+        int before = _parts.Count;
+        _parts.Clear();
+        foreach (Renderer r in _slot!.GetComponentsInChildren<Renderer>(true))
+        {
+            if (!_known.TryGetValue(r.Pointer, out Part? part))
+                _known[r.Pointer] = part = new Part { Renderer = r, Object = r.gameObject, Skin = r.TryCast<SkinnedMeshRenderer>(), Place = new Placed(_slot, r.transform) };
+            Mesh? mesh = part.Skin != null ? part.Skin.sharedMesh : r.TryCast<MeshRenderer>() != null ? part.Object.GetComponent<MeshFilter>()?.sharedMesh : null;
+            if (mesh != null ? !Il2.Same(mesh, part.Mesh) : part.Mesh != null)
+            {
+                part.Mesh = mesh;
+                part.Subs = mesh != null ? mesh.subMeshCount : 0;
+                _maskStale = true;
+            }
+            Il2CppReferenceArray<Material> materials = r.sharedMaterials;
+            if (!SameMaterials(part.Materials, materials))
+            {
+                part.Materials = Il2.CopyMaterials(materials);
+                part.Solid = Array.ConvertAll(part.Materials, m => m != null && m.FindPass("DEFERRED") >= 0);
+                _maskStale = true;
+            }
+            part.Drawn = part.Mesh != null && Opaque(part.Materials) && Array.Exists(part.Solid, s => s) && FinestLevel(r);
+            _parts.Add(part);
+        }
+        if (_parts.Count != before)
+            _maskStale = true;
+    }
+
+    private static bool SameMaterials(Material[] known, Il2CppReferenceArray<Material> now)
+    {
+        if (known.Length != now.Length || known.Length == 0)
+            return false;
+        for (int i = 0; i < known.Length; i++)
+        {
+            if (!Il2.Same(known[i], now[i]))
+                return false;
+        }
+        return true;
+    }
+
+    // Not the glass: this mod draws the lenses.
+    private static bool Opaque(Material[] materials) =>
+        !Array.Exists(materials, m => m != null && (m.renderQueue > 2500 || m.name.IndexOf("glass", StringComparison.OrdinalIgnoreCase) >= 0));
+
+    private static bool FinestLevel(Renderer renderer)
+    {
+        LODGroup? group = Above<LODGroup>(renderer.transform);
+        if (group == null)
+            return true;
+        Il2CppReferenceArray<LOD> levels = group.GetLODs();
+        for (int i = 0; i < levels.Length; i++)
+        {
+            foreach (Renderer r in levels[i].renderers)
+            {
+                if (Il2.Same(r, renderer))
+                    return i == 0;
+            }
+        }
+        return true;
+    }
+
+    private static bool Near(in Matrix4x4 a, in Matrix4x4 b)
+    {
+        for (int c = 0; c < 4; c++)
+        {
+            if ((a.GetColumn(c) - b.GetColumn(c)).sqrMagnitude > 1e-12f)
+                return false;
+        }
+        return true;
+    }
+
+    // Where the goggles are, this frame. All their parts are gone over while something of them moves; the lenses always, the
+    // rest now and then. No, when the camera is not at the player's eyes.
+    private static bool PlaceGoggles(Camera camera)
+    {
+        if (_body == null || _slot == null || _head == null || !BinocularOn && !Active || !ImageReady
+            || (camera.transform.position - _head.position).sqrMagnitude > 1f)
+            return false;
+        if (Time.frameCount - _partsFrame >= PartSearchFrames || _parts.Exists(p => p.Renderer == null))
+            FindParts();
+        Matrix4x4 head = _headPlaced!.InRoot(), slot = _slotPlaced!.InRoot();
+        Quaternion toView = Quaternion.Inverse(head.rotation * HeadToView);
+        Vector3 fromHead = slot.GetColumn(3) - head.GetColumn(3);
+        _slotFromCamera = Matrix4x4.TRS(toView * fromHead - EyesFromHead, toView * slot.rotation, _slot.lossyScale);
+        Matrix4x4 body = _slotFromCamera * _bodyPlaced!.InRoot();
+        bool moved = false;
+        for (int i = 0; i < 4; i++)
+        {
+            Matrix4x4 at = body * _lensLocal[i];
+            moved |= !Near(at, _lensPlaces[i]);
+            _lensPlaces[i] = at;
+        }
+        if (moved || MountBusy)
+            _movedAt = Time.time;
+        if (_maskStale || Time.time - _movedAt < MovingSeconds || Time.frameCount - _placedFrame >= StillFrames)
+        {
+            _placedFrame = Time.frameCount;
+            foreach (Part part in _parts)
+            {
+                part.Shown = part.Drawn && part.Object.activeInHierarchy;
+                if (part.Shown)
+                    part.FromCamera = _slotFromCamera * part.Place.InRoot();
+                if (part.Shown != part.WasShown || part.Shown && !Near(part.FromCamera, part.At))
+                    moved = true;
+            }
+        }
+        _maskStale |= moved;
+        return true;
+    }
+
+    // Something of the mount is being moved, or may be (its lever swings before the goggles go).
+    private static bool MountBusy => _wornMount != null && (_wornMount.Fitting
+        || Active && (Held(RaiseMount) || Held(LowerMount) || Held(TiltUp) || Held(TiltDown) || Held(SlideForward) || Held(SlideBack)));
+
+    // ---- The housing in its own light. ----
+
+    // From above and behind, from everywhere, its glint, and what its own colour is lifted by: about one in all for a face
+    // turned to the eyes, the scene's own light coming in the composite (MaskLight.shader).
+    private static readonly Vector4 HousingLight = new(0.9f, 0.6f, 0.03f, 0.008f);
+    private readonly record struct HousingLook(Texture Colour, Texture Bump, Vector4 Tint, Vector4 Tile);
+
+    private static Material? _housing, _maskLightMaterial;
+    private static CommandBuffer? _housingBuffer;
+    private static readonly RenderTexture?[] _housings = new RenderTexture?[2];
+    private static readonly Dictionary<IntPtr, HousingLook> _housingLooks = new();
+    private static readonly int HousingTexId = Shader.PropertyToID("_HousingTex"), HousingBumpId = Shader.PropertyToID("_HousingBump"), HousingColorId = Shader.PropertyToID("_HousingColor"), HousingTileId = Shader.PropertyToID("_HousingTile");
+    private static readonly int HousingUpId = Shader.PropertyToID("_HousingUp"), HousingBackId = Shader.PropertyToID("_HousingBack"), HousingLightId = Shader.PropertyToID("_HousingLight"), HousingDrawnId = Shader.PropertyToID("_KNvgsLiteDrawn");
+    private static readonly int ItsTexId = Shader.PropertyToID("_MainTex"), ItsBumpId = Shader.PropertyToID("_BumpMap"), ItsColorId = Shader.PropertyToID("_Color");
+    private static readonly MaterialPropertyBlock _block = new();
+
+    private static void DrawHousing(int side, Vector3 shift, Matrix4x4 projection)
+    {
+        CommandBuffer buffer = _housingBuffer ??= new CommandBuffer { name = "K-NVGs-Lite mask" };
+        buffer.Clear();
+        RenderTexture housing = Target(_housings, side, 0, RenderTextureFormat.ARGB32, "K-NVGs-Lite mask");
+        buffer.SetGlobalVector(HousingUpId, new Vector4(0f, 1f, 0f, 0f));
+        buffer.SetGlobalVector(HousingBackId, new Vector4(0f, 0f, -1f, 0f));
+        buffer.SetGlobalVector(HousingLightId, HousingLight);
+        RenderTargetIdentifier drawn = new(HousingDrawnId);
+        buffer.GetTemporaryRT(HousingDrawnId, _outWidth, _outHeight, 24, FilterMode.Bilinear, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default, 4);
+        buffer.SetRenderTarget(drawn);
+        buffer.ClearRenderTarget(true, true, Color.clear);
+        buffer.SetViewProjectionMatrices(ViewFrame, projection);
+        Matrix4x4 fromEye = Matrix4x4.Translate(-shift);
+        foreach (Part part in _parts)
+        {
+            if (!part.Shown)
+                continue;
+            int count = Mathf.Min(part.Materials.Length, part.Subs);
+            for (int s = 0; s < count; s++)
+            {
+                if (!part.Solid[s])
+                    continue;
+                HousingLook look = LookOf(part.Materials[s]);
+                _block.SetTexture(HousingTexId, look.Colour);
+                _block.SetTexture(HousingBumpId, look.Bump);
+                _block.SetVector(HousingColorId, look.Tint);
+                _block.SetVector(HousingTileId, look.Tile);
+                buffer.DrawMesh(MeshOf(part), fromEye * part.FromCamera, _housing, s, 0, _block);
+            }
+        }
+        buffer.Blit(drawn, new RenderTargetIdentifier(housing));
+        buffer.ReleaseTemporaryRT(HousingDrawnId);
+        Graphics.ExecuteCommandBuffer(buffer);
+    }
+
+    private static Mesh MeshOf(Part part) => part.Skin != null ? part.Baked! : part.Mesh!;
+
+    private static void BakeSkins()
+    {
+        foreach (Part part in _parts)
+        {
+            if (!part.Shown || part.Skin == null)
+                continue;
+            if (part.Baked == null)
+                part.Baked = new Mesh { name = "K-NVGs-Lite piece", hideFlags = HideFlags.DontSave };
+            part.Skin.BakeMesh(part.Baked, true);
+        }
+    }
+
+    // A material's own colours, asked for once.
+    private static HousingLook LookOf(Material its)
+    {
+        if (_housingLooks.TryGetValue(its.Pointer, out HousingLook known) && known.Colour != null && known.Bump != null)
+            return known;
+        Texture? colour = its.HasProperty(ItsTexId) ? its.GetTexture(ItsTexId) : null, bump = its.HasProperty(ItsBumpId) ? its.GetTexture(ItsBumpId) : null;
+        Vector4 tint = its.HasProperty(ItsColorId) ? (Vector4)its.GetColor(ItsColorId) : Vector4.one;
+        Vector2 tile = colour != null ? its.GetTextureScale(ItsTexId) : Vector2.one, offset = colour != null ? its.GetTextureOffset(ItsTexId) : Vector2.zero;
+        HousingLook look = new(colour != null ? colour : Texture2D.grayTexture, bump != null ? bump : Texture2D.normalTexture, tint, new Vector4(tile.x, tile.y, offset.x, offset.y));
+        Il2.Once($"Goggles: the housing's {its.name}: colours {(colour != null ? colour.name : "none")}, relief {(bump != null ? bump.name : "none")}.");
+        return _housingLooks[its.Pointer] = look;
+    }
+
+    // ---- How light it is about the player. ----
+
+    private const float MaskLightSeconds = 0.2f, MaskLightMost = 1f, MaskLightLeast = 0.0004f;
+    private static RenderTexture? _maskLight;
+    private static bool _maskLightKnown;
+    private static readonly int MaskLightId = Shader.PropertyToID("_MaskLight"), MaskFewId = Shader.PropertyToID("_KNvgsLiteFew"), MaskStepId = Shader.PropertyToID("_MaskStep"), MaskToneId = Shader.PropertyToID("_MaskTone");
+
+    private static void MeasureLight(CommandBuffer buffer, RenderTargetIdentifier frame)
+    {
+        if (_maskLight == null)
+        {
+            _maskLight = new RenderTexture(1, 1, 0, RenderTextureFormat.ARGBHalf) { name = "K-NVGs-Lite light", hideFlags = HideFlags.DontSave };
+            _maskLight.Create();
+            _maskLightKnown = false;
+        }
+        float share = _maskLightKnown ? 1f - Mathf.Exp(-Time.deltaTime / MaskLightSeconds) : 1f;
+        _maskLightKnown = true;
+        RenderTargetIdentifier few = new(MaskFewId);
+        buffer.SetGlobalVector(MaskStepId, new Vector4(1f / 8f, 1f / 8f, MaskLightMost, share));
+        buffer.SetGlobalVector(MaskToneId, new Vector4(MaskBrightness, MaskBrightness, MaskBrightness, MaskLightLeast));
+        buffer.GetTemporaryRT(MaskFewId, 8, 8, 0, FilterMode.Point, RenderTextureFormat.ARGBHalf);
+        buffer.Blit(frame, few, _maskLightMaterial, 0);
+        buffer.Blit(few, new RenderTargetIdentifier(_maskLight), _maskLightMaterial, 1);
+        buffer.ReleaseTemporaryRT(MaskFewId);
+        _binocular!.SetTexture(MaskLightId, _maskLight);
+    }
+}
