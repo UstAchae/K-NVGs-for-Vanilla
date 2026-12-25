@@ -11,14 +11,15 @@ namespace KNvgsVanilla;
 
 // K-3PS-C's goggles before the game's own first-person camera (SPT 5.0.0): only where they stand from the eyes is taken from
 // there. Nothing moves them against the view here, so they are a mask: drawn once from the real model, and again only when
-// something of it changes (flipped, its mount set, the field of view). With K-3PS-C installed this mod does nothing.
+// something of it changes (flipped, its mount set, the field of view). With K-3PS-C installed too, this mod works while that one's
+// master switch is off.
 [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
 [BepInDependency(ThirdPersonGuid, BepInDependency.DependencyFlags.SoftDependency)]
 public sealed class Plugin : BasePlugin
 {
     public const string PluginGuid = "justachae.nvgsvanilla";
     public const string PluginName = "K-3PS-C's NVGs for Vanilla";
-    public const string PluginVersion = "1.0.0";
+    public const string PluginVersion = "1.0.1";
     private const string ThirdPersonGuid = "justachae.thirdpersoncamera";
 
     internal new static ManualLogSource? Log;
@@ -26,15 +27,29 @@ public sealed class Plugin : BasePlugin
     public override void Load()
     {
         Log = base.Log;
-        if (IL2CPPChainloader.Instance.Plugins.ContainsKey(ThirdPersonGuid))
+        // (Loaded by now: a dependency.)
+        bool beside = IL2CPPChainloader.Instance.Plugins.TryGetValue(ThirdPersonGuid, out PluginInfo? other);
+        if (beside && !FollowOther(other!))
         {
-            Log.LogWarning("K-3PS-C is installed and draws the goggles itself: this mod stays off. Use one of the two.");
+            Log.LogWarning("K-3PS-C is installed and its master switch was not found: this mod stays off.");
             return;
         }
         Bind();
-        GamePatches.Install();
+        GamePatches.Install(beside);
         AddComponent<Host>();
         Log.LogInfo($"K-NVGs-for-Vanilla {PluginVersion} loaded.");
+    }
+
+    // K-3PS-C's master switch ("总开关", in no section): on, the goggles are its own; off, this mod's. False when there is none.
+    private static bool FollowOther(PluginInfo other)
+    {
+        if (other.Instance is not BasePlugin plugin || !plugin.Config.TryGetEntry("", "总开关", out ConfigEntry<bool> on))
+            return false;
+        VanillaGoggles.OtherIs(on.Value, true);
+        // (After K-3PS-C's own handler, which was there first.)
+        on.SettingChanged += (_, _) => VanillaGoggles.OtherIs(on.Value, false);
+        Log?.LogInfo($"K-3PS-C is installed too, its master switch {(on.Value ? "on: this mod waits" : "off: this mod draws the goggles")}.");
+        return true;
     }
 
     private void Follow<T>(string section, int order, string key, T value, string description, Action<T> set, AcceptableValueBase? range = null)
@@ -50,7 +65,7 @@ public sealed class Plugin : BasePlugin
     private void Bind()
     {
         const string look = "01 夜视仪", mount = "02 夜视仪挂架", heat = "03 T-7 热成像";
-        Follow(look, 0, "总开关", true, "关掉后夜视仪完全按游戏原样显示。", v => VanillaGoggles.Enabled = v);
+        Follow(look, 0, "总开关", true, "关掉后夜视仪完全按游戏原样显示。同时装了 K-3PS-C 时，要先关掉 K-3PS-C 的总开关，这个模组才会工作。", v => VanillaGoggles.Enabled = v);
         Follow(look, 1, "遮罩亮度", 1f, "夜视仪外壳的亮度。它本来就会跟着周围环境变亮变暗，这里是在那之上再乘的倍数。", v => VanillaGoggles.MaskBrightness = v, new AcceptableValueRange<float>(0f, 3f));
         Follow(look, 2, "目镜光晕", false, "目镜的光散到镜片边缘和眼罩上的一圈柔光。", v => VanillaGoggles.EyepieceGlow = v);
         Follow(look, 3, "近处虚化", false, "夜视仪对焦在远处，近处的手、枪和机瞄是虚的，越近越虚，几米外是清楚的。倍镜里的画面不会虚。关掉后近处也是清楚的。只影响夜视仪，T-7 另有开关。", v => VanillaGoggles.NearBlurOn = v);
@@ -88,7 +103,7 @@ internal static partial class Lang
         ["01 夜视仪"] = "01 Night vision goggles",
         ["02 夜视仪挂架"] = "02 Goggle mount",
         ["总开关"] = "Enabled",
-        ["关掉后夜视仪完全按游戏原样显示。"] = "Off: the goggles are shown exactly as the game has them.",
+        ["关掉后夜视仪完全按游戏原样显示。同时装了 K-3PS-C 时，要先关掉 K-3PS-C 的总开关，这个模组才会工作。"] = "Off: the goggles are shown exactly as the game has them. With K-3PS-C installed too, this mod works only while K-3PS-C's own master switch is off.",
         ["遮罩亮度"] = "Mask brightness",
         ["夜视仪外壳的亮度。它本来就会跟着周围环境变亮变暗，这里是在那之上再乘的倍数。"] = "How bright the goggles' housing is. It already follows the light around you; this multiplies it.",
         ["目镜光晕"] = "Eyepiece glow",

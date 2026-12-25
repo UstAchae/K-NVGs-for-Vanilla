@@ -18,7 +18,8 @@ internal static class GamePatches
 
     internal static readonly bool[] Ran = new bool[(int)Id.Count];
 
-    internal static void Install()
+    // `beside`: K-3PS-C is there too.
+    internal static void Install(bool beside)
     {
         Harmony harmony = new(Plugin.PluginGuid);
         Type own = typeof(VanillaGoggles);
@@ -50,7 +51,9 @@ internal static class GamePatches
         Patch(harmony, typeof(HideoutPlayer), "NightVisionHandler", Type.EmptyTypes, new HarmonyMethod(night, nameof(HideoutNight.HandlerPrefix)));
         Patch(harmony, typeof(HideoutPlayer), "ThermalVisionHandler", Type.EmptyTypes, new HarmonyMethod(night, nameof(HideoutNight.ThermalHandlerPrefix)));
         Patch(harmony, typeof(EFT.Hideout.HideoutScreenOverlay), "EnableNightVisionButton", Type.EmptyTypes, new HarmonyMethod(night, nameof(HideoutNight.ButtonPrefix)));
-        // The dual dovetail's left shoe, where the server has a slot for it.
+        // The dual dovetail's left shoe, where the server has a slot for it. (K-3PS-C sees to it itself, its master switch off too.)
+        if (beside)
+            return;
         Patch(harmony, typeof(JsonType.ItemTemplates), "Init", Type.EmptyTypes, new HarmonyMethod(shoes, nameof(DovetailShoes.TemplatesPrefix)));
         Patch(harmony, typeof(ContainerCollectionView), "AddBone", null, postfix: new HarmonyMethod(shoes, nameof(DovetailShoes.BonePostfix)));
         Patch(harmony, typeof(ContainerCollectionView.SlotView), "InsertItem", null, postfix: new HarmonyMethod(shoes, nameof(DovetailShoes.InsertItemPostfix)));

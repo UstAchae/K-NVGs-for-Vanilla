@@ -16,7 +16,53 @@ internal static partial class VanillaGoggles
 {
     internal static bool Enabled = true, EyepieceGlow;
     internal static bool Active { get; private set; }
-    internal static bool On => Enabled && !_broken;
+    internal static bool On => Enabled && !_broken && !_otherOn && Time.frameCount > _otherOffFrame + HandOverFrames;
+
+    // K-3PS-C beside this mod: while its master switch is on the goggles are its own. As it is turned off it hands everything
+    // back in its next frame, and this mod begins a few after; as it is turned on this mod lets go at once, before the other's
+    // next frame, so neither ever takes what the other has changed for the game's own.
+    private const int HandOverFrames = 3;
+    private static bool _otherOn;
+    private static int _otherOffFrame = -1000;
+
+    internal static void OtherIs(bool on, bool atStart)
+    {
+        if (atStart)
+        {
+            _otherOn = on;
+            return;
+        }
+        if (on == _otherOn)
+            return;
+        _otherOn = on;
+        Plugin.Log?.LogInfo($"K-3PS-C's master switch turned {(on ? "on: the goggles are its own" : "off: the goggles are this mod's")}.");
+        if (!on)
+        {
+            _otherOffFrame = Time.frameCount;
+            return;
+        }
+        try
+        {
+            LetGo();
+        }
+        catch (Exception e)
+        {
+            Plugin.Log?.LogError($"Goggles: letting go for K-3PS-C failed: {e}");
+        }
+    }
+
+    private static void LetGo()
+    {
+        bool above = _aboveUntil >= 0f;
+        _aboveUntil = _goingUntil = _heatGoingUntil = _holdFilterUntil = -1f;
+        if (_held || above)
+        {
+            _held = false;
+            Release();
+        }
+        KeepShadersPlain(false);
+        HideoutGear.Release(MainPlayer);
+    }
 
     private const int CentreLensA = 0, CentreLensB = 2;   // each eyecup's first lens; which is left is decided against the view
     private const int SearchFrames = 30, UnknownFrames = 300;
