@@ -14,7 +14,7 @@ namespace KNvgsVanilla;
 internal static class GamePatches
 {
     internal enum Id { ImageEffects, NightFilter, NightMask, NightBlur, SlotGoing, Laser, IrLight, IrLightOn, IrLightOff, HeatRender, HeatTone, AirLights, Upscale, UpscaleMade, FlareOn, HeldWeapon, HideoutNight, HideoutThermal, HideoutNightHandler, HideoutThermalHandler, HideoutNightButton,
-        DovetailTemplates, DovetailBone, DovetailInsert, DovetailRemove, DovetailCheck, DovetailShow, Count }
+        DovetailTemplates, DovetailBone, DovetailInsert, DovetailRemove, DovetailCheck, DovetailShow, AimDot, Count }
 
     internal static readonly bool[] Ran = new bool[(int)Id.Count];
 
@@ -23,6 +23,7 @@ internal static class GamePatches
     {
         Harmony harmony = new(Plugin.PluginGuid);
         Type own = typeof(VanillaGoggles);
+        Patch(harmony, typeof(EFT.UI.ActionPanel), "SetInteractionButtonsPosition", new[] { typeof(bool) }, postfix: new HarmonyMethod(typeof(AimDot), nameof(AimDot.MovedPostfix)));
         Patch(harmony, typeof(RenderStackStructure.Core.ImageEffects), "Render", Type.EmptyTypes, postfix: new HarmonyMethod(own, nameof(VanillaGoggles.ImageEffectsPostfix)));
         Patch(harmony, typeof(RenderStackStructure.ImageEffects.NightVisionStructure.NightVision), "Render", null, new HarmonyMethod(own, nameof(VanillaGoggles.FilterPrefix)));
         Patch(harmony, typeof(RenderStackStructure.ImageEffects.TextureMaskStructure.TextureMask), "Render", null, new HarmonyMethod(own, nameof(VanillaGoggles.MaskPrefix)));
