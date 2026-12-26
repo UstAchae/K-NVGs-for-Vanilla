@@ -147,7 +147,8 @@ internal static partial class VanillaGoggles
             }
         }
         if (hold && _irLight != null && !draw)
-            Il2.Once($"Goggles: infrared lights kept out of a picture and not drawn for the tubes (camera {camera.name}, {camera.actualRenderingPath}).");
+            if (Il2.First(ref _saidKeptOut))
+                Il2.Once($"Goggles: infrared lights kept out of a picture and not drawn for the tubes (camera {camera.name}, {camera.actualRenderingPath}).");
     }
 
     // Once the camera has drawn (or whichever they are held for).
@@ -226,7 +227,8 @@ internal static partial class VanillaGoggles
             after.DrawProcedural(Matrix4x4.identity, _irLight, 0, MeshTopology.Triangles, 3, 1, lamp.Block);
         }
         after.SetRenderTarget(new RenderTargetIdentifier(BuiltinRenderTextureType.CameraTarget));
-        Il2.Once($"Goggles: {(which > 1 ? "infrared lights" : "an infrared light")} drawn for the tubes {(main ? "in the frame" : "in the magnified sight's picture")}, {width}x{height}, {(shadowed > 0 ? "after its shadow map" : "without a shadow")}.");
+        if (Il2.First(ref main ? ref _saidIrFrame : ref _saidIrSight))
+            Il2.Once($"Goggles: {(which > 1 ? "infrared lights" : "an infrared light")} drawn for the tubes {(main ? "in the frame" : "in the magnified sight's picture")}, {width}x{height}, {(shadowed > 0 ? "after its shadow map" : "without a shadow")}.");
     }
 
     private static void SetIrFrame(CommandBuffer buffer, Matrix4x4 back, Vector4 screen, Vector4 place, Vector4 look)

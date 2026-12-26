@@ -18,6 +18,7 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <Game Condition="'$(Game)' == ''">D:\games\SPT-5.0.0</Game>
   </PropertyGroup>
+  <Import Project="tools\Fast\Fast.targets" />
   <ItemGroup>
     <Compile Include="*.cs" />
   </ItemGroup>

@@ -301,7 +301,8 @@ internal static partial class VanillaGoggles
         buffer.Blit(new RenderTargetIdentifier(source), new RenderTargetIdentifier(_heatFrame), _thermalScreen, HeatCurvePass);
         DrawHotFar(buffer, context.Camera, _heatFrame);
         _heatTaken = Time.frameCount;
-        Il2.Once($"Goggles: the heat taken before the game's image effects, {source.width}x{source.height} {source.format}.");
+        if (Il2.First(ref _saidHeat))
+            Il2.Once($"Goggles: the heat taken before the game's image effects, {source.width}x{source.height} {source.format}.");
     }
 
     // The goggles' picture as their screen shows it, in PictureId.

@@ -35,6 +35,14 @@ internal static class Il2
 
     private static readonly HashSet<string> Said = new();
 
+    // For a line reached every frame: its text is put together the first time alone.
+    internal static bool First(ref bool said)
+    {
+        if (said)
+            return false;
+        return said = true;
+    }
+
     // Logged once, by its own text.
     internal static void Once(string text)
     {

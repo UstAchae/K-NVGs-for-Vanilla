@@ -192,7 +192,8 @@ internal static partial class VanillaGoggles
     {
         for (int c = 0; c < 4; c++)
         {
-            if ((a.GetColumn(c) - b.GetColumn(c)).sqrMagnitude > 1e-12f)
+            Vector4 off = a.GetColumn(c) - b.GetColumn(c);
+            if (off.x * off.x + off.y * off.y + off.z * off.z + off.w * off.w > 1e-12f)
                 return false;
         }
         return true;

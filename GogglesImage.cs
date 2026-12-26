@@ -24,6 +24,7 @@ internal static partial class VanillaGoggles
     private static bool _bundleFailed, _broken, _direct;
     private static IntPtr _nightEffects, _otherEffects;   // the main camera's image effects that hold the night vision; others
 
+    private static bool _saidLaid, _saidKeptOut, _saidIrFrame, _saidIrSight, _saidSight, _saidHeat;   // (log lines met every frame)
     private static bool ImageReady => _binocular != null && !_broken && GamePatches.Ran[(int)GamePatches.Id.ImageEffects];
 
     // The shaders beside the mod's DLL, read without holding the game up.
@@ -221,7 +222,8 @@ internal static partial class VanillaGoggles
             buffer.ReleaseTemporaryRT(pictureId);
         buffer.ReleaseTemporaryRT(FrameId);
         buffer.EndSample("K-NVGs-for-Vanilla");
-        Il2.Once($"Goggles: laid into the frame at {point}, {size.graphicsFormat}.");
+        if (Il2.First(ref _saidLaid))
+            Il2.Once($"Goggles: laid into the frame at {point}, {size.graphicsFormat}.");
     }
 
     // The lenses' light alone, spread wide and soft.

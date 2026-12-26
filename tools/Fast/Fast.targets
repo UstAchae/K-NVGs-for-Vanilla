@@ -1,0 +1,11 @@
+<Project>
+  <!-- What the game is asked for every frame, asked for without leaving garbage in its memory: see Fast.cs. -->
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)Fast.cs;$(MSBuildThisFileDirectory)Early.cs" />
+  </ItemGroup>
+  <Target Name="Fast" AfterTargets="CoreCompile">
+    <MSBuild Projects="$(MSBuildThisFileDirectory)Weave.csproj" Targets="Restore" Properties="Configuration=Release;Game=$(Game);MSBuildRestoreSessionId=$([System.Guid]::NewGuid())" />
+    <MSBuild Projects="$(MSBuildThisFileDirectory)Weave.csproj" Targets="Build" Properties="Configuration=Release;Game=$(Game)" />
+    <Exec Command="&quot;$(NetCoreRoot)dotnet&quot; &quot;$(MSBuildThisFileDirectory)bin\Release\net10.0\Weave.dll&quot; &quot;@(IntermediateAssembly->'%(FullPath)')&quot; &quot;$(Game)\BepInEx\interop&quot; &quot;$(Game)\BepInEx\core&quot; $(FastAlso)" />
+  </Target>
+</Project>

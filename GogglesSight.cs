@@ -132,7 +132,8 @@ internal static partial class VanillaGoggles
         lay.ReleaseTemporaryRT(SightWithId);
         if (beams)
             lay.ReleaseTemporaryRT(SightBeamsId);
-        Il2.Once($"Goggles: laid into the magnified sight's picture ({width}x{height}): {(beams ? "lasers" : "no lasers")}, {(lights ? "infrared lights" : "no infrared lights")}.");
+        if (Il2.First(ref _saidSight))
+            Il2.Once($"Goggles: laid into the magnified sight's picture ({width}x{height}): {(beams ? "lasers" : "no lasers")}, {(lights ? "infrared lights" : "no infrared lights")}.");
     }
 
     private static void AttachSight(Camera sight)
