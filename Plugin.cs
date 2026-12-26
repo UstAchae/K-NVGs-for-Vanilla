@@ -19,7 +19,7 @@ public sealed class Plugin : BasePlugin
 {
     public const string PluginGuid = "justachae.nvgsvanilla";
     public const string PluginName = "K-3PS-C's NVGs for Vanilla";
-    public const string PluginVersion = "1.0.6";
+    public const string PluginVersion = "1.1.0";
     private const string ThirdPersonGuid = "justachae.thirdpersoncamera";
 
     internal new static ManualLogSource? Log;
