@@ -51,6 +51,7 @@ Shader "KNvgsVanilla/Defocus" {
   #define _Far2 _KNvgsVanillaNear_Far2
   #define _Far3 _KNvgsVanillaNear_Far3
   #define _ScopeLens _KNvgsVanillaNear_ScopeLens
+  #define _ScopeSoft _KNvgsVanillaNear_ScopeSoft
   #define _LThickW _KNvgsVanillaNear_LThickW
   #define _MaskW _KNvgsVanillaNear_MaskW
   #define _QColor _KNvgsVanillaNear_QColor
@@ -69,7 +70,7 @@ Shader "KNvgsVanilla/Defocus" {
   sampler2D _MainTex;
   float4 _MainTex_TexelSize;
   UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
-  Texture2D _ScopeLens, _Src, _Coc;
+  Texture2D _ScopeLens, _ScopeSoft, _Src, _Coc;
   Texture2D _NearAcc0, _NearAcc1, _NearAcc2, _NearAcc3, _Far0, _Far1, _Far2, _Far3, _Shape, _ShapeWide, _Cover, _CoverWide, _FarSoft;
   float2 _Step;   // a Gaussian's direction, in texels
   SamplerState sampler_linear_clamp, sampler_point_clamp;
@@ -142,6 +143,27 @@ Shader "KNvgsVanilla/Defocus" {
    if (_ScopeOn < 0.5) return 0;
    return smoothstep(0.4, 0.9, _ScopeLens.SampleLevel(sampler_linear_clamp, uv, 0).r);
   }
+  // A small layer laid up to the frame's size by a cubic B-spline (four bilinear taps): by one bilinear tap its slopes break at
+  // every small pixel, and as the gun moved over them its outlines rippled, eight pixels a step (the user's, 2026-12-24).
+  float4 Smooth(Texture2D layer, float2 uv) {
+   float2 size;
+   layer.GetDimensions(size.x, size.y);
+   float2 at = uv * size - 0.5, f = frac(at), g = 1 - f;
+   at -= f;
+   float2 w0 = g * g * g / 6, w3 = f * f * f / 6, w1 = 2.0 / 3 - 0.5 * f * f * (2 - f), w2 = 1 - w0 - w1 - w3;
+   float2 a = w0 + w1, b = w2 + w3;
+   float2 p = (at + w1 / a - 0.5) / size, q = (at + 1.5 + w3 / b) / size;
+   return (layer.SampleLevel(sampler_linear_clamp, p, 0) * a.x + layer.SampleLevel(sampler_linear_clamp, float2(q.x, p.y), 0) * b.x) * a.y
+    + (layer.SampleLevel(sampler_linear_clamp, float2(p.x, q.y), 0) * a.x + layer.SampleLevel(sampler_linear_clamp, q, 0) * b.x) * b.y;
+  }
+  // How much of the sight's picture is seen there, 0 at its lens's edge to 1 further in. The rim about it stands out of focus before
+  // the objective and covers part of it for what is seen close by the rim: the picture stays sharp and dims into the rim, over as
+  // much as the rim is blurred (_ScopeSoft: the lens's mask blurred so). (Until 1.0.1 it ended within a few pixels, a round
+  // cut in the blurred rim.) Inwards only: outside the lens there is no picture to show.
+  float ScopeShown(float2 uv) {
+   if (_ScopeOn < 0.5) return 0;
+   return saturate(Smooth(_ScopeSoft, uv).r * 2 - 1);
+  }
   float Radius(float2 uv) {
    float scope = ScopeNear(uv);
    if (scope > 0.999)
@@ -203,19 +225,6 @@ Shader "KNvgsVanilla/Defocus" {
    float4 n = _NearAcc0.SampleLevel(sampler_linear_clamp, uv, 0) + _NearAcc1.SampleLevel(sampler_linear_clamp, uv, 0)
     + _NearAcc2.SampleLevel(sampler_linear_clamp, uv, 0) + _NearAcc3.SampleLevel(sampler_linear_clamp, uv, 0);
    return n.a > 1 ? n / n.a : n;
-  }
-  // A small layer laid up to the frame's size by a cubic B-spline (four bilinear taps): by one bilinear tap its slopes break at
-  // every small pixel, and as the gun moved over them its outlines rippled, eight pixels a step (the user's, 2026-12-24).
-  float4 Smooth(Texture2D layer, float2 uv) {
-   float2 size;
-   layer.GetDimensions(size.x, size.y);
-   float2 at = uv * size - 0.5, f = frac(at), g = 1 - f;
-   at -= f;
-   float2 w0 = g * g * g / 6, w3 = f * f * f / 6, w1 = 2.0 / 3 - 0.5 * f * f * (2 - f), w2 = 1 - w0 - w1 - w3;
-   float2 a = w0 + w1, b = w2 + w3;
-   float2 p = (at + w1 / a - 0.5) / size, q = (at + 1.5 + w3 / b) / size;
-   return (layer.SampleLevel(sampler_linear_clamp, p, 0) * a.x + layer.SampleLevel(sampler_linear_clamp, float2(q.x, p.y), 0) * b.x) * a.y
-    + (layer.SampleLevel(sampler_linear_clamp, float2(p.x, q.y), 0) * a.x + layer.SampleLevel(sampler_linear_clamp, q, 0) * b.x) * b.y;
   }
   float4 Far(int level, float2 uv) {
    if (level <= 0) return Smooth(_Far0, uv);
@@ -342,8 +351,8 @@ Shader "KNvgsVanilla/Defocus" {
    float4 frag (v2f_img i) : SV_Target {
     float4 f = tex2D(_MainTex, i.uv);
     // Through a magnified sight's lens and about it (its eyepiece's ring): its own picture, as it is, eased out.
-    float scopeKeep = ScopeNear(i.uv);
-    if (scopeKeep > 0.999)
+    float scopeKeep = ScopeNear(i.uv), scopeShown = scopeKeep > 0 ? ScopeShown(i.uv) : 0;
+    if (scopeKeep > 0.999 && scopeShown > 0.995)
      return f;
     // Not on an eyepiece's glass: not seen, the frame as it is.
     if (!OnGlass(i.uv))
@@ -359,7 +368,7 @@ Shader "KNvgsVanilla/Defocus" {
     float seamHere = _Seam.SampleLevel(sampler_linear_clamp, i.uv, 0).r;
     float cover = saturate(_MaskB.SampleLevel(sampler_linear_clamp, i.uv, 0).r);
     float wa = _LThickW.SampleLevel(sampler_linear_clamp, i.uv, 0).a;
-    if (near <= 0 && seamHere <= 0 && cover <= 0 && wa <= 0)
+    if (near <= 0 && seamHere <= 0 && cover <= 0 && wa <= 0 && scopeKeep <= 0)
      return f;
     near = Smooth(_QRad, i.uv).g;
     seamHere = Smooth(_Seam, i.uv).r;
@@ -388,7 +397,8 @@ Shader "KNvgsVanilla/Defocus" {
     // How near, from the quarter-size layer (over a tent of the frame's pixels), not the frame's own depth: the depth's
     // edges stepped a pixel this way and that from frame to frame while the colour stood still, and each near thing's
     // outline (and a far target's, a little near) flickered between the frame and what is filled in behind it.
-    float k = max(near, saturate(seamHere * 1.5));
+    // (Under a sight's picture too, so what it dims into goes on over its lens's edge as it is outside.)
+    float k = max(max(near, saturate(seamHere * 1.5)), scopeKeep);
     float3 fill = 0;
     float found = 0, need = 1;
     for (int level = 0; level < 4 && need > 1e-3; level++) {
@@ -402,7 +412,7 @@ Shader "KNvgsVanilla/Defocus" {
     }
     fill = found > 1e-3 ? lerp(colour, fill / found, saturate(found * 2)) : colour;
     float3 behind = lerp(f.rgb, fill, k);
-    return float4(lerp(lerp(behind, colour, shown), f.rgb, scopeKeep), f.a);
+    return float4(lerp(lerp(behind, colour, shown), f.rgb, scopeShown), f.a);
    }
    ENDCG
   }
@@ -714,7 +724,7 @@ Shader "KNvgsVanilla/Defocus" {
    float4 frag (v2f_img i) : SV_Target {
     float4 picture = tex2Dlod(_MainTex, float4(i.uv, 0, 0));
     // (not in a magnified sight's lens: its picture is not blurred, and has the tube's grain as it is)
-    float blurred = saturate(_MaskB.SampleLevel(sampler_linear_clamp, i.uv, 0).r) * (1 - ScopeNear(i.uv));
+    float blurred = saturate(_MaskB.SampleLevel(sampler_linear_clamp, i.uv, 0).r) * (1 - ScopeShown(i.uv));
     if (blurred < 0.01)
      return picture;
     float3 soft = 0;

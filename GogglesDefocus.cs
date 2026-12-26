@@ -30,7 +30,7 @@ internal static partial class VanillaGoggles
     private static Material? _defocus;
 
     private static readonly int StepId = Near("_Step"), RadiusId = Near("_Radius"), MinMaxModeId = Near("_Mode"), SigmaId = Near("_Sigma"), WhichId = Near("_Which"), ThreshId = Near("_Thresh"),
-        BandHatId = Near("_BandHat"), EncInId = Near("_EncIn"), ScopeLensId = Near("_ScopeLens"), LThickWId = Near("_LThickW"), MaskWId = Near("_MaskW"), QColorId = Near("_QColor"),
+        BandHatId = Near("_BandHat"), EncInId = Near("_EncIn"), ScopeLensId = Near("_ScopeLens"), ScopeSoftId = Near("_ScopeSoft"), LThickWId = Near("_LThickW"), MaskWId = Near("_MaskW"), QColorId = Near("_QColor"),
         QRadId = Near("_QRad"), ClosedId = Near("_Closed"), LThickBId = Near("_LThickB"), MaskBId = Near("_MaskB"), SeamId = Near("_Seam"), RegionId = Near("_Region"), RegionLensId = Near("_RegionLens"),
         RegionWideId = Near("_RegionWide"), NearestZId = Near("_NearestZ"), HistoryId = Near("_History"), SourceTexelId = Shader.PropertyToID("_KNvgsVanillaNearTexel");
     private static readonly int[] FarIds = { Near("_Far0"), Near("_Far1"), Near("_Far2"), Near("_Far3") };
@@ -185,6 +185,20 @@ internal static partial class VanillaGoggles
         return true;
     }
 
+    // How blurred the rim about a sight's lens is, in small pixels: as a thing at the lens's distance (Radius, NvgDefocus.shader), and
+    // no more than leaves the middle of a small lens as it is.
+    private static float RimBlur(Renderer lens, Camera camera, float ahead, float pixelsPerRadian)
+    {
+        Bounds bounds = lens.bounds;
+        Vector3 across = bounds.extents;
+        float distance = Mathf.Max(Vector3.Distance(bounds.center, camera.transform.position), 0.01f);
+        float most = DefocusMostDegrees * Mathf.Deg2Rad * pixelsPerRadian;
+        float radius = most * (1f - Mathf.Exp(-0.5f * DefocusAperture * pixelsPerRadian / Mathf.Max(distance - ahead, 0.001f) / most));
+        float opening = Mathf.Max(across.x, Mathf.Max(across.y, across.z)) / distance * pixelsPerRadian;
+        return Mathf.Min(DefocusBlurPerRadius * radius, 0.3f * opening);
+    }
+
+    private static Pic _scopeSoft;      // (held with it)
     private static bool _scopeKept;     // the lens's mask is held until the tube's grain is eased (NearDone)
 
     // A magnified sight's lens in the frame the goggles look at, as much of it as the sight's rim leaves open: its picture is
@@ -317,6 +331,15 @@ internal static partial class VanillaGoggles
         Pic anyGrown = MinMax(soft, Mathf.Max(1f, Mathf.Round(scale)), true), seam = Gauss(anyGrown, scale);
         Give(anyGrown);
         Give(soft);
+        // How much of a sight's picture its blurred rim leaves (ScopeShown), blurred as the rim is.
+        if (scope)
+        {
+            Pic lens = Take(width, height);
+            Draw(new RenderTargetIdentifier(ScopeTempId), Mathf.Max(size.width / 2, 1), Mathf.Max(size.height / 2, 1), lens.Target, HalvePass);
+            _scopeSoft = Gauss(lens, RimBlur(LensNow!, camera, ahead, pixelsPerRadian));
+            Give(lens);
+            buffer.SetGlobalTexture(ScopeSoftId, _scopeSoft.Target);
+        }
         Pic nearWide = Gauss(near, DefocusShareSigma * scale), masksWide = Gauss(masks, DefocusShareSigma * scale);
         buffer.SetGlobalTexture(LThickBId, near.Target);
         buffer.SetGlobalTexture(MaskBId, masks.Target);
@@ -388,7 +411,10 @@ internal static partial class VanillaGoggles
             return;
         Give(cover);
         if (_scopeKept)
+        {
+            Give(_scopeSoft);
             buffer.ReleaseTemporaryRT(ScopeTempId);
+        }
         _scopeKept = false;
         buffer.ReleaseTemporaryRT(BlurredId);
     }
