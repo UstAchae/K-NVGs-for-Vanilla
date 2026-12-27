@@ -344,14 +344,12 @@ internal static partial class VanillaGoggles
     }
 
     // Justachae's fusion goggles without its addon for this mod (the user's, 2026-12-27): their housing before the eyes, the
-    // lenses black, nothing of the game's picture or mask. Read by Justachae too, by name, so that its thermal picture is not
-    // laid over the screen then.
+    // lenses black, nothing of the game's picture or mask.
     private const string AddonName = "UstAchae.Justachae.Vanilla";
     private const int CupFrames = 15;
     private static bool _addonThere;
     private static bool AddonThere => _addonThere = _addonThere || Array.Exists(AppDomain.CurrentDomain.GetAssemblies(), a => a.GetName().Name == AddonName);
     private static bool Dark => _device.Fusion && !_addonThere;
-    internal static bool FusionDark => _held && (_body is not null ? Dark : HoldFilter && !_addonThere);
 
     private static Transform? KnownOn(Component device, out Device kind)
     {
