@@ -195,6 +195,8 @@ internal static partial class VanillaGoggles
         if (_body is null && !item.There && !nightOn && !heatOn && !_heatHeld)
             return;
         bool gone = _body == null || !_body.gameObject.activeInHierarchy || !Il2.Same(_body.root, player.transform.root) || item.There && item.Pointer != _attachedFor;
+        if (!gone && Dark && Time.frameCount % CupFrames == 0 && CupsChanged())
+            gone = true;
         if (gone && _body is not null)
         {
             bool heat = _device.Thermal;
@@ -245,7 +247,7 @@ internal static partial class VanillaGoggles
         SwitchOffLeft(nightOn && item.Night == null ? new(night, null) : heatOn && item.Heat == null ? new(null, thermal) : default);
         bool filterOn = filter.On;
         // The picture comes on once the goggles are down and the game's own switching is through, as in the vanilla view.
-        bool powered = switchedOn && _split >= 0.999f && filterOn && (_alreadyOn || !filter.InProcessSwitching);
+        bool powered = switchedOn && !Dark && _split >= 0.999f && filterOn && (_alreadyOn || !filter.InProcessSwitching);
         float power = present ? Power(powered) : 0f;
         bool was = Active;
         Active = _ready && (powered || power > 0.01f && filterOn);
@@ -341,6 +343,16 @@ internal static partial class VanillaGoggles
         return null;
     }
 
+    // Justachae's fusion goggles without its addon for this mod (the user's, 2026-12-27): their housing before the eyes, the
+    // lenses black, nothing of the game's picture or mask. Read by Justachae too, by name, so that its thermal picture is not
+    // laid over the screen then.
+    private const string AddonName = "UstAchae.Justachae.Vanilla";
+    private const int CupFrames = 15;
+    private static bool _addonThere;
+    private static bool AddonThere => _addonThere = _addonThere || Array.Exists(AppDomain.CurrentDomain.GetAssemblies(), a => a.GetName().Name == AddonName);
+    private static bool Dark => _device.Fusion && !_addonThere;
+    internal static bool FusionDark => _held && (_body is not null ? Dark : HoldFilter && !_addonThere);
+
     private static Transform? KnownOn(Component device, out Device kind)
     {
         foreach (Transform node in device.GetComponentsInChildren<Transform>(true))
@@ -348,8 +360,10 @@ internal static partial class VanillaGoggles
             string name = node.name;
             foreach (Device known in Devices)
             {
-                // (The fusion goggles are other mods' and not on this version of the game yet.)
-                if (name != known.Node || known.Fusion || !node.gameObject.activeInHierarchy)
+                if (name != known.Node || !node.gameObject.activeInHierarchy)
+                    continue;
+                // (The fusion goggles are Justachae's: its addon for this mod takes them up. Without it they are drawn here, dark.)
+                if (known.Fusion && (AddonThere || known.CupNode.Length > 0 && HasCups(node, known) == known.CupOff))
                     continue;
                 kind = known;
                 return FrameOf(node, known, device.transform);
